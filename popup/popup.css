@@ -990,6 +990,16 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.tab-item:hover {
+  background: var(--bg-card-hover);
+}
+
+.tab-item:hover .tab-title {
+  color: var(--accent-purple);
 }
 
 .tab-title-line {
