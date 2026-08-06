@@ -21,6 +21,13 @@
           <span class="app-subtitle">JSON Domain Exporter</span>
         </div>
       </div>
+      <button id="btn-popout-window" class="btn-icon" title="Open as Standalone Window (prevents auto-closing on click outside)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <line x1="10" y1="14" x2="21" y2="3"></line>
+        </svg>
+      </button>
     </header>
 
     <!-- Stat Summary Cards -->
@@ -48,7 +55,10 @@
           </svg>
           <span class="ai-title">AI Tab Manager</span>
         </div>
-        <span id="ai-status-badge" class="ai-status-badge">Gemini Nano</span>
+        <div class="ai-status-badge-container">
+          <span id="ai-status-dot" class="status-dot green"></span>
+          <span id="ai-status-badge" class="ai-status-badge">Gemini Nano</span>
+        </div>
       </div>
 
       <div class="ai-input-row">
@@ -67,8 +77,54 @@
         <button class="ai-chip" data-cmd="Summarize tab status">📊 Status summary</button>
       </div>
 
+      <!-- Real-Time Nano Live Status & Ticker Panel -->
+      <div id="ai-live-panel" class="ai-live-panel hidden">
+        <div class="ai-pipeline-bar">
+          <div class="pipeline-step" id="step-1"><span class="step-num">1</span> Context</div>
+          <div class="pipeline-connector"></div>
+          <div class="pipeline-step" id="step-2"><span class="step-num">2</span> Model</div>
+          <div class="pipeline-connector"></div>
+          <div class="pipeline-step" id="step-3"><span class="step-num">3</span> Stream</div>
+          <div class="pipeline-connector"></div>
+          <div class="pipeline-step" id="step-4"><span class="step-num">4</span> Action</div>
+        </div>
+
+        <div class="ai-ticker-row">
+          <div id="ai-status-ticker" class="ai-status-ticker">
+            <span class="ticker-icon">⚡</span>
+            <span id="ticker-text" class="ticker-text">Initializing Gemini Nano engine...</span>
+          </div>
+          <span id="ai-live-metrics" class="ai-live-metrics">⏱️ 0.0s</span>
+        </div>
+      </div>
+
       <div id="ai-output-box" class="ai-output-box hidden">
         <div id="ai-output-text" class="ai-output-text"></div>
+      </div>
+
+      <!-- Inline Confirmation Card for Tab Closure -->
+      <div id="ai-confirm-card" class="ai-confirm-card hidden">
+        <div class="confirm-card-header">
+          <span class="confirm-card-title">⚠️ Confirmation Required</span>
+          <span id="confirm-badge-count" class="confirm-badge">0 tabs</span>
+        </div>
+
+        <p id="confirm-card-summary" class="confirm-summary-text">Review candidate tabs before closing.</p>
+
+        <div class="confirm-analytics-section">
+          <div class="analytics-header">Domains Breakdown:</div>
+          <div id="inline-domain-breakdown" class="domain-breakdown-list"></div>
+        </div>
+
+        <div class="confirm-preview-section">
+          <div class="analytics-header">Tabs to be Closed:</div>
+          <div id="inline-tabs-list" class="close-tabs-list"></div>
+        </div>
+
+        <div class="inline-confirm-actions">
+          <button id="btn-inline-cancel" class="btn btn-secondary">Cancel</button>
+          <button id="btn-inline-confirm" class="btn btn-danger">Confirm & Close Tabs</button>
+        </div>
       </div>
     </div>
 
@@ -79,6 +135,13 @@
         <select id="scope-select" class="select-input">
           <option value="all" selected>All Windows</option>
           <option value="current">Current Window</option>
+        </select>
+
+        <label for="sort-select" class="control-label" style="margin-left: 10px;">Sort:</label>
+        <select id="sort-select" class="select-input">
+          <option value="domain_default" selected>Default (By Domain)</option>
+          <option value="age_grouped">By Age (Grouped)</option>
+          <option value="age_flat">By Age (Flat List)</option>
         </select>
       </div>
 
@@ -154,6 +217,31 @@
       <div class="modal-footer">
         <button id="btn-cancel-restore" class="btn btn-secondary">Cancel</button>
         <button id="btn-confirm-restore" class="btn btn-primary">Start Restore</button>
+      </div>
+    </div>
+  <!-- Close Tabs Confirmation Modal -->
+  <div id="close-confirm-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">⚠️ Confirm Tab Closure</h3>
+        <button id="btn-close-modal-x" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="close-modal-summary" class="modal-summary-text">Analytics: Ready to close tabs.</p>
+        
+        <div class="close-analytics-card">
+          <div class="analytics-header">Domains Analytics Breakdown:</div>
+          <div id="close-domain-breakdown" class="domain-breakdown-list"></div>
+        </div>
+
+        <div class="close-tabs-preview-container">
+          <div class="analytics-header">Tabs to be Closed:</div>
+          <div id="close-tabs-list" class="close-tabs-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-close" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-close" class="btn btn-danger">Confirm & Close Tabs</button>
       </div>
     </div>
   </div>
