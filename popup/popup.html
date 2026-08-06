@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tabs & Groups Exporter</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="app-title">Tabs Exporter</h1>
+          <span class="app-subtitle">JSON Domain Exporter</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Stat Summary Cards -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-value" id="total-tabs">0</span>
+        <span class="stat-label">Tabs</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="total-domains">0</span>
+        <span class="stat-label">Domains</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value" id="total-groups">0</span>
+        <span class="stat-label">Groups</span>
+      </div>
+    </div>
+
+    <!-- AI Assistant Prompt API Section -->
+    <div class="ai-section">
+      <div class="ai-header">
+        <div class="ai-title-area">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
+          </svg>
+          <span class="ai-title">AI Tab Manager</span>
+        </div>
+        <span id="ai-status-badge" class="ai-status-badge">Gemini Nano</span>
+      </div>
+
+      <div class="ai-input-row">
+        <input type="text" id="ai-prompt-input" placeholder="Ask AI: 'Group by domain', 'Close duplicates', 'Summarize'..." />
+        <button id="btn-ai-send" class="btn-ai-send" title="Send AI command">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
+
+      <div class="ai-chips">
+        <button class="ai-chip" data-cmd="Group tabs by domain">🪄 Group by domain</button>
+        <button class="ai-chip" data-cmd="Close duplicate tabs">🧹 Close duplicates</button>
+        <button class="ai-chip" data-cmd="Summarize tab status">📊 Status summary</button>
+      </div>
+
+      <div id="ai-output-box" class="ai-output-box hidden">
+        <div id="ai-output-text" class="ai-output-text"></div>
+      </div>
+    </div>
+
+    <!-- Controls & Scope Options -->
+    <div class="controls-section">
+      <div class="control-row">
+        <label for="scope-select" class="control-label">Scope:</label>
+        <select id="scope-select" class="select-input">
+          <option value="all" selected>All Windows</option>
+          <option value="current">Current Window</option>
+        </select>
+      </div>
+
+      <div class="search-box">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" id="search-input" placeholder="Search domain or tab title..." />
+      </div>
+    </div>
+
+
+    <!-- Action Buttons -->
+    <div class="actions-bar">
+      <button id="btn-download" class="btn btn-primary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+        </svg>
+        Download
+      </button>
+      <button id="btn-copy" class="btn btn-secondary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+        </svg>
+        Copy
+      </button>
+      <button id="btn-restore-trigger" class="btn btn-accent">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+        Restore
+      </button>
+    </div>
+
+    <!-- Hidden file input -->
+    <input type="file" id="file-input" accept=".json" style="display: none;" />
+
+    <!-- Preview Section -->
+    <div class="preview-header">
+      <div class="preview-title-area">
+        <span>Grouped Domains Preview</span>
+        <button id="btn-toggle-all" class="text-btn">Expand All</button>
+      </div>
+      <span id="domain-count-badge" class="badge">0 domains</span>
+    </div>
+
+    <div id="domains-list" class="domains-list">
+      <!-- Domain cards will be dynamically rendered here -->
+      <div class="loading-state">Loading tabs data...</div>
+    </div>
+  </div>
+
+  <!-- Restore Modal -->
+  <div id="restore-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">Restore Tabs & Groups</h3>
+        <button id="modal-close" class="modal-close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-summary" class="modal-summary-text">Ready to restore tabs from JSON.</p>
+        
+        <div class="modal-field">
+          <label for="restore-window-target" class="control-label">Target Window:</label>
+          <select id="restore-window-target" class="select-input modal-select">
+            <option value="new" selected>New Window</option>
+            <option value="current">Current Window</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-restore" class="btn btn-secondary">Cancel</button>
+        <button id="btn-confirm-restore" class="btn btn-primary">Start Restore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="toast hidden">
+    <span id="toast-message">Copied to clipboard!</span>
+  </div>
+
+
+  <script src="popup.js"></script>
+</body>
+</html>
