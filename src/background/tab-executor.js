@@ -3,39 +3,30 @@
  */
 
 import { extractDomain } from '../utils/domain-utils.js';
+import { findDuplicateTabs, isDuplicateCommand } from '../utils/tab-dedupe.js';
+import { discardTabsInBackground } from './resource-probe.js';
 
 export function enrichAiResultTabIds(aiResult, userPrompt, tabs) {
   if (!aiResult) return aiResult;
 
   const promptLower = (userPrompt || '').toLowerCase();
-  const isDuplicateReq = aiResult.action === 'close_duplicates' || 
-                         promptLower.includes('duplicat') || 
-                         promptLower.includes('дублик') || 
-                         promptLower.includes('повтор');
+  const isDuplicateReq = aiResult.action === 'close_duplicates' || isDuplicateCommand(promptLower);
 
   if (isDuplicateReq) {
     aiResult.action = 'close_duplicates';
-    const seenUrls = new Set();
-    const duplicateIds = [];
-    for (const t of tabs) {
-      if (t.url && seenUrls.has(t.url)) {
-        duplicateIds.push(t.id);
-      } else if (t.url) {
-        seenUrls.add(t.url);
-      }
-    }
+    const { duplicateIds } = findDuplicateTabs(tabs);
     aiResult.tabIds = duplicateIds;
     if (duplicateIds.length === 0) {
       aiResult.explanation = 'No duplicate tabs were found across open windows.';
     } else {
-      aiResult.explanation = `Found ${duplicateIds.length} duplicate tab(s) ready to close.`;
+      aiResult.explanation = `Found ${duplicateIds.length} duplicate tab(s) ready to close (pinned, active, and grouped originals preserved).`;
     }
     return aiResult;
   }
 
   if (aiResult.action === 'close_tabs' && (!aiResult.tabIds || aiResult.tabIds.length === 0)) {
     const term = promptLower
-      .replace(/^(could you please |please |can you |would you |можешь |пожалуйста |закрой |закрыть |удали |удалить |убрать |delete |close |remove )+/gi, '')
+      .replace(/^(could you please |please |can you |would you |можешь |пожалуйста |закрой |закрыть |удали |удалить |убрать |убери |delete |close |remove )+/gi, '')
       .replace(/(все|всех|всеми|табки|табок|вкладки|вкладок|tabs?|with|matching|about|on|for)+/gi, '')
       .trim();
 
@@ -65,6 +56,7 @@ export async function executeAiActionInBackground(aiResult, tabs) {
       for (const t of tabs) {
         const d = extractDomain(t.url);
         if (d === 'System & Extensions' || d === 'Local Files') continue;
+        if (t.pinned) continue;
         if (!domainMap.has(d)) domainMap.set(d, []);
         domainMap.get(d).push(t.id);
       }
@@ -103,6 +95,23 @@ export async function executeAiActionInBackground(aiResult, tabs) {
         return `Closed ${aiResult.tabIds.length} tab(s).`;
       }
       return 'No matching tabs found to close.';
+    }
+
+    case 'discard_tabs': {
+      const targetIds = Array.isArray(aiResult.tabIds) && aiResult.tabIds.length > 0
+        ? aiResult.tabIds
+        : tabs.filter(t => !t.active && !t.audible && !t.discarded).map(t => t.id);
+      const res = await discardTabsInBackground(targetIds);
+      const mbNote = res.freedMb > 0 ? ` (~${res.freedMb} MB freed)` : '';
+      return `Discarded ${res.discardedCount} tab(s) from RAM${mbNote}.`;
+    }
+
+    case 'filter_stale': {
+      return 'Filtered stale (inactive) tabs.';
+    }
+
+    case 'filter_heavy': {
+      return 'Filtered heavy resource tabs.';
     }
 
     case 'filter': {

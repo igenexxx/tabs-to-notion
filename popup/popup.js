@@ -2,31 +2,79 @@
  * Popup Script Orchestrator / Entry Point
  */
 
-import { extractDomain } from '../src/utils/domain-utils.js';
 import { computeTabAge, escapeHtml } from '../src/utils/date-utils.js';
+import { evaluateStaleStatus, evaluateResourceWeight } from '../src/utils/tab-diagnostics.js';
+import {
+  buildExportDataFromRawTabs,
+  saveSnapshotFromExportData,
+  createSnapshotRecordFromExportData
+} from '../src/utils/vault-storage.js';
+import { getTabMetadataMap } from '../src/background/tab-tracker.js';
+import { DUPLICATE_GUARD_STORAGE_KEY, isDuplicateGuardEnabled } from '../src/background/duplicate-nav-guard.js';
 import { renderUI } from '../src/popup/ui-renderer.js';
 import { restoreActiveAiState, clearActiveAiState } from '../src/popup/state-manager.js';
-import { initConfirmCardHandlers, showInlineConfirmationCard } from '../src/popup/confirm-card.js';
+import {
+  initConfirmCardHandlers,
+  showInlineConfirmationCard,
+  hideInlineConfirmationCard
+} from '../src/popup/confirm-card.js';
 import { initWindowPopoutHandler } from '../src/popup/window-popout.js';
 import { setPipelineStep, stopStatusTicker, processAiCommand } from '../src/popup/ai-controller.js';
+import { createVaultController } from '../src/popup/vault-controller.js';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const btnDupGuardToggle = document.getElementById('btn-dup-guard-toggle');
+  const btnPopoutWindow = document.getElementById('btn-popout-window');
+  const tabModeOpen = document.getElementById('tab-mode-open');
+  const tabModeVault = document.getElementById('tab-mode-vault');
+  const openCountPill = document.getElementById('open-count-pill');
+  const vaultCountPill = document.getElementById('vault-count-pill');
+
+  const statCardTabs = document.getElementById('stat-card-tabs');
+  const statCardStale = document.getElementById('stat-card-stale');
+  const statCardHeavy = document.getElementById('stat-card-heavy');
+  const totalTabsEl = document.getElementById('total-tabs');
+  const totalDomainsEl = document.getElementById('total-domains');
+  const totalStaleEl = document.getElementById('total-stale');
+  const totalHeavyEl = document.getElementById('total-heavy');
+  const labelTotalTabs = document.getElementById('label-total-tabs');
+  const labelTotalDomains = document.getElementById('label-total-domains');
+  const labelTotalStale = document.getElementById('label-total-stale');
+  const labelTotalHeavy = document.getElementById('label-total-heavy');
+
+  const openModePanel = document.getElementById('open-mode-panel');
+  const vaultModePanel = document.getElementById('vault-mode-panel');
+  const aiChipsOpen = document.getElementById('ai-chips-open');
+  const aiChipsVault = document.getElementById('ai-chips-vault');
+  const aiSectionTitle = document.getElementById('ai-section-title');
+  const previewTitleText = document.getElementById('preview-title-text');
+
+  const diagActionBar = document.getElementById('diag-action-bar');
+  const diagFilterLabel = document.getElementById('diag-filter-label');
+  const staleThresholdWrap = document.getElementById('stale-threshold-wrap');
+  const staleThresholdSelect = document.getElementById('stale-threshold-select');
+  const btnDiagClear = document.getElementById('btn-diag-clear');
+  const btnDiagDiscard = document.getElementById('btn-diag-discard');
+  const btnDiagArchive = document.getElementById('btn-diag-archive');
+  const btnDiagClose = document.getElementById('btn-diag-close');
+
   const scopeSelect = document.getElementById('scope-select');
   const sortSelect = document.getElementById('sort-select');
   const searchInput = document.getElementById('search-input');
+  const btnSaveVault = document.getElementById('btn-save-vault');
   const btnDownload = document.getElementById('btn-download');
   const btnCopy = document.getElementById('btn-copy');
+  const btnRestoreTrigger = document.getElementById('btn-restore-trigger');
+  const fileInput = document.getElementById('file-input');
+
   const domainsListEl = document.getElementById('domains-list');
-  const totalTabsEl = document.getElementById('total-tabs');
-  const totalDomainsEl = document.getElementById('total-domains');
-  const totalGroupsEl = document.getElementById('total-groups');
   const domainCountBadge = document.getElementById('domain-count-badge');
+  const btnToggleAll = document.getElementById('btn-toggle-all');
   const toastEl = document.getElementById('toast');
   const toastMessageEl = document.getElementById('toast-message');
 
   const btnAiSend = document.getElementById('btn-ai-send');
   const aiPromptInput = document.getElementById('ai-prompt-input');
-  const aiChips = document.querySelectorAll('.ai-chip');
   const aiLivePanel = document.getElementById('ai-live-panel');
   const aiOutputBox = document.getElementById('ai-output-box');
   const aiOutputText = document.getElementById('ai-output-text');
@@ -48,26 +96,110 @@ document.addEventListener('DOMContentLoaded', () => {
   const inlineTabsList = document.getElementById('inline-tabs-list');
   const btnInlineConfirm = document.getElementById('btn-inline-confirm');
   const btnInlineCancel = document.getElementById('btn-inline-cancel');
-  const btnPopoutWindow = document.getElementById('btn-popout-window');
 
+  // Import JSON Modal elements
+  const restoreModal = document.getElementById('restore-modal');
+  const modalClose = document.getElementById('modal-close');
+  const modalSummary = document.getElementById('modal-summary');
+  const importActionMode = document.getElementById('import-action-mode');
+  const restoreWindowTarget = document.getElementById('restore-window-target');
+  const btnCancelRestore = document.getElementById('btn-cancel-restore');
+  const btnConfirmRestore = document.getElementById('btn-confirm-restore');
+
+  let activeMode = 'open'; // 'open' | 'vault'
+  let diagFilter = 'all';  // 'all' | 'stale' | 'heavy'
   let currentExportData = null;
   let rawTabs = [];
   let rawGroupsMap = new Map();
   let rawTimestampsMap = new Map();
+  let resourceProfilesByTabId = {};
+  let visibleFilteredOpenTabs = [];
   let allExpanded = false;
+  let pendingImportedJson = null;
 
   function showToast(msg) {
     toastMessageEl.textContent = msg;
     toastEl.classList.remove('hidden');
     setTimeout(() => {
       toastEl.classList.add('hidden');
-    }, 2200);
+    }, 2400);
+  }
+
+  // Vault Controller initialization
+  const vaultController = createVaultController(
+    {
+      vaultCountPill,
+      vaultSnapshotSelect: document.getElementById('vault-snapshot-select'),
+      btnVaultDeleteSnap: document.getElementById('btn-vault-delete-snap'),
+      vaultGroupBySelect: document.getElementById('vault-group-by'),
+      vaultDateFilter: document.getElementById('vault-date-filter'),
+      vaultRestoreTarget: document.getElementById('vault-restore-target'),
+      vaultSearchInput: document.getElementById('vault-search-input'),
+      btnVaultRestoreAll: document.getElementById('btn-vault-restore-all'),
+      btnVaultClearAi: document.getElementById('btn-vault-clear-ai'),
+      totalTabsEl,
+      totalDomainsEl,
+      totalStaleEl,
+      totalHeavyEl,
+      domainCountBadge,
+      domainsListEl,
+      btnToggleAll
+    },
+    {
+      showToast,
+      getOpenTabs: () => chrome.tabs.query({}),
+      onTriggerImportFile: () => fileInput && fileInput.click()
+    }
+  );
+
+  // Duplicate Navigation Guard toggle initialization
+  async function syncDupGuardButton() {
+    if (!btnDupGuardToggle) return;
+    const enabled = await isDuplicateGuardEnabled();
+    btnDupGuardToggle.classList.toggle('active', enabled);
+    btnDupGuardToggle.textContent = enabled ? '🛡️ Guard: ON' : '🛡️ Guard: OFF';
+  }
+  syncDupGuardButton();
+
+  if (btnDupGuardToggle) {
+    btnDupGuardToggle.addEventListener('click', async () => {
+      const current = await isDuplicateGuardEnabled();
+      const next = !current;
+      await chrome.storage.local.set({ [DUPLICATE_GUARD_STORAGE_KEY]: next });
+      await syncDupGuardButton();
+      showToast(next ? 'Duplicate URL Guard enabled!' : 'Duplicate URL Guard paused.');
+    });
+  }
+
+  function enrichExportDataDiagnostics() {
+    if (!currentExportData) return;
+    const nowMs = Date.now();
+    const thresholdHours = staleThresholdSelect ? parseInt(staleThresholdSelect.value, 10) || 24 : 24;
+
+    for (const domainTabs of Object.values(currentExportData.domains)) {
+      for (const tabEntry of domainTabs) {
+        const meta = rawTimestampsMap.get(tabEntry.id) || {};
+        const ageInfo = computeTabAge(tabEntry.createdAt);
+        const rawTab = rawTabs.find(t => t.id === tabEntry.id) || tabEntry;
+        const staleInfo = evaluateStaleStatus(rawTab, meta, nowMs, thresholdHours);
+        const resProfile = resourceProfilesByTabId[tabEntry.id] || evaluateResourceWeight(null, rawTab);
+
+        tabEntry.ageMs = ageInfo.ageMs;
+        tabEntry.ageMinutes = ageInfo.ageMinutes;
+        tabEntry.openedAgo = ageInfo.ageStr;
+        tabEntry.isStale = staleInfo.isStale;
+        tabEntry.idleMs = staleInfo.idleMs;
+        tabEntry.idleLabel = staleInfo.idleLabel;
+        tabEntry.resource = resProfile;
+      }
+    }
   }
 
   async function fetchTabExportData() {
     const isCurrentWindow = scopeSelect.value === 'current';
     const queryOpts = isCurrentWindow ? { currentWindow: true } : {};
     rawTabs = await chrome.tabs.query(queryOpts);
+    if (openCountPill) openCountPill.textContent = rawTabs.length;
 
     rawGroupsMap.clear();
     if (chrome.tabGroups && typeof chrome.tabGroups.query === 'function') {
@@ -79,100 +211,141 @@ document.addEventListener('DOMContentLoaded', () => {
       } catch {}
     }
 
-    rawTimestampsMap.clear();
-    try {
-      const allStorage = await chrome.storage.local.get(null);
-      for (const [key, val] of Object.entries(allStorage)) {
-        if (key.startsWith('tab_meta_')) {
-          const tabId = parseInt(key.replace('tab_meta_', ''), 10);
-          if (!isNaN(tabId)) {
-            rawTimestampsMap.set(tabId, val);
-          }
-        }
-      }
-    } catch (err) {
-      console.warn('Failed to load tab timestamps:', err);
-    }
-
-    const domainsObj = {};
-    const seenGroups = new Set();
-
-    for (const tab of rawTabs) {
-      const domain = extractDomain(tab.url);
-      if (!domainsObj[domain]) domainsObj[domain] = [];
-
-      let groupInfo = null;
-      if (tab.groupId && tab.groupId !== -1 && rawGroupsMap.has(tab.groupId)) {
-        const g = rawGroupsMap.get(tab.groupId);
-        seenGroups.add(g.id);
-        groupInfo = {
-          id: g.id,
-          title: g.title || `Group ${g.id}`,
-          color: g.color || 'grey'
-        };
-      }
-
-      const tsData = rawTimestampsMap.get(tab.id) || {};
-      const fallbackDate = new Date().toISOString();
-      const createdIso = tsData.createdAt || fallbackDate;
-      const updatedIso = tsData.updatedAt || fallbackDate;
-      const lastAccessed = tab.lastAccessed ? new Date(tab.lastAccessed).toISOString() : fallbackDate;
-
-      const ageInfo = computeTabAge(createdIso);
-
-      const tabEntry = {
-        id: tab.id,
-        title: tab.title || 'Untitled',
-        url: tab.url || '',
-        domain: domain,
-        group: groupInfo,
-        createdAt: createdIso,
-        updatedAt: updatedIso,
-        lastAccessedAt: lastAccessed,
-        pinned: tab.pinned || false,
-        active: tab.active || false,
-        ageMs: ageInfo.ageMs,
-        ageMinutes: ageInfo.ageMinutes,
-        openedAgo: ageInfo.ageStr
-      };
-
-      domainsObj[domain].push(tabEntry);
-    }
-
-    const domainKeys = Object.keys(domainsObj).sort();
-
-    currentExportData = {
-      exportedAt: new Date().toISOString(),
-      totalDomains: domainKeys.length,
-      totalTabs: rawTabs.length,
-      totalGroups: seenGroups.size,
-      domains: domainsObj
-    };
-
+    rawTimestampsMap = await getTabMetadataMap(rawTabs);
+    currentExportData = buildExportDataFromRawTabs(rawTabs, rawGroupsMap, rawTimestampsMap);
+    enrichExportDataDiagnostics();
     return currentExportData;
   }
 
+  function syncDiagnosticBarUI() {
+    if (activeMode !== 'open') return;
+    statCardStale?.classList.toggle('active-filter', diagFilter === 'stale');
+    statCardHeavy?.classList.toggle('active-filter', diagFilter === 'heavy');
+
+    if (diagFilter === 'all') {
+      diagActionBar?.classList.add('hidden');
+    } else {
+      diagActionBar?.classList.remove('hidden');
+      if (diagFilterLabel) {
+        diagFilterLabel.textContent = diagFilter === 'stale' ? '🕸️ Stale (Inactive) Tabs' : '🔥 Heavy Resource Tabs';
+      }
+      if (staleThresholdWrap) {
+        staleThresholdWrap.classList.toggle('hidden', diagFilter !== 'stale');
+      }
+    }
+  }
+
   function triggerUIRender() {
-    if (!currentExportData) return;
-    renderUI(currentExportData, {
+    if (activeMode !== 'open' || !currentExportData) return;
+    enrichExportDataDiagnostics();
+    syncDiagnosticBarUI();
+
+    visibleFilteredOpenTabs = renderUI(currentExportData, {
       filterText: searchInput.value,
       sortOption: sortSelect ? sortSelect.value : 'domain_default',
-      allExpanded: allExpanded,
+      diagFilter,
+      allExpanded,
       elements: {
         totalTabsEl,
         totalDomainsEl,
-        totalGroupsEl,
+        totalStaleEl,
+        totalHeavyEl,
         domainCountBadge,
         domainsListEl,
-        btnToggleAll: document.getElementById('btn-toggle-all')
+        btnToggleAll
+      },
+      callbacks: {
+        onDiscardTab: async (tab) => {
+          const res = await chrome.runtime.sendMessage({
+            action: 'DISCARD_TABS',
+            tabIds: [tab.id]
+          });
+          if (res && res.discardedCount > 0) {
+            showToast(`💤 Unloaded "${tab.title.slice(0, 22)}" from RAM!`);
+            await refresh();
+          } else {
+            showToast('Cannot discard active or audio-playing tab.');
+          }
+        },
+        onCloseTab: async (tab) => {
+          await chrome.tabs.remove(tab.id);
+          showToast(`Closed "${tab.title.slice(0, 22)}"`);
+          await refresh();
+        }
       }
     });
   }
 
+  async function probeResourcesAsync() {
+    try {
+      const res = await chrome.runtime.sendMessage({
+        action: 'PROBE_TABS_RESOURCES',
+        scope: scopeSelect.value
+      });
+      if (res && res.ok && res.profiles) {
+        resourceProfilesByTabId = res.profiles;
+        if (activeMode === 'open') {
+          triggerUIRender();
+        }
+      }
+    } catch {}
+  }
+
+  async function switchMode(nextMode) {
+    activeMode = nextMode;
+    const isVault = activeMode === 'vault';
+
+    tabModeOpen?.classList.toggle('active', !isVault);
+    tabModeVault?.classList.toggle('active', isVault);
+    openModePanel?.classList.toggle('hidden', isVault);
+    vaultModePanel?.classList.toggle('hidden', !isVault);
+    aiChipsOpen?.classList.toggle('hidden', isVault);
+    aiChipsVault?.classList.toggle('hidden', !isVault);
+
+    statCardStale?.classList.toggle('clickable', !isVault);
+    statCardHeavy?.classList.toggle('clickable', !isVault);
+    if (isVault) {
+      statCardStale?.classList.remove('active-filter');
+      statCardHeavy?.classList.remove('active-filter');
+    }
+
+    if (labelTotalTabs) labelTotalTabs.textContent = isVault ? 'Saved' : 'Tabs';
+    if (labelTotalDomains) labelTotalDomains.textContent = 'Domains';
+    if (labelTotalStale) labelTotalStale.textContent = isVault ? 'Groups' : '🕸️ Stale';
+    if (labelTotalHeavy) labelTotalHeavy.textContent = isVault ? 'Snapshots' : '🔥 Heavy';
+
+    if (aiSectionTitle) {
+      aiSectionTitle.textContent = isVault ? 'AI Vault Semantic Search' : 'AI Tab Manager';
+    }
+    if (aiPromptInput) {
+      aiPromptInput.placeholder = isVault
+        ? "Search Vault with AI: 'вкладки про код за вчера', 'pinned'..."
+        : "Ask AI: 'Close duplicates', 'Show heavy tabs', 'Group by domain'...";
+    }
+    if (previewTitleText) {
+      previewTitleText.textContent = isVault ? 'Saved Storage Vault' : 'Open Tabs Preview';
+    }
+
+    if (isVault) {
+      hideInlineConfirmationCard(aiConfirmCard);
+      await vaultController.refreshVault(true);
+    } else {
+      await refresh();
+    }
+  }
+
   async function refresh() {
+    await vaultController.updateBadgeCountOnly();
+    if (activeMode === 'vault') {
+      await vaultController.refreshVault(true);
+      return;
+    }
+
     domainsListEl.innerHTML = '<div class="loading-state">Loading tabs...</div>';
-    const data = await fetchTabExportData();
+    await fetchTabExportData();
     triggerUIRender();
+    probeResourcesAsync();
+
     await restoreActiveAiState({
       aiPromptInput,
       aiOutputBox,
@@ -194,7 +367,107 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Event Listeners
+  // Mode Tabs Event Listeners
+  tabModeOpen?.addEventListener('click', () => switchMode('open'));
+  tabModeVault?.addEventListener('click', () => switchMode('vault'));
+
+  // Interactive Diagnostics Stat Cards (Open Mode)
+  statCardTabs?.addEventListener('click', () => {
+    if (activeMode !== 'open') return;
+    diagFilter = 'all';
+    triggerUIRender();
+  });
+
+  statCardStale?.addEventListener('click', () => {
+    if (activeMode !== 'open') return;
+    diagFilter = diagFilter === 'stale' ? 'all' : 'stale';
+    if (diagFilter === 'stale' && sortSelect) sortSelect.value = 'stale_idle';
+    triggerUIRender();
+  });
+
+  statCardHeavy?.addEventListener('click', () => {
+    if (activeMode !== 'open') return;
+    diagFilter = diagFilter === 'heavy' ? 'all' : 'heavy';
+    if (diagFilter === 'heavy' && sortSelect) sortSelect.value = 'heavy_ram';
+    triggerUIRender();
+  });
+
+  btnDiagClear?.addEventListener('click', () => {
+    diagFilter = 'all';
+    if (sortSelect && (sortSelect.value === 'stale_idle' || sortSelect.value === 'heavy_ram')) {
+      sortSelect.value = 'domain_default';
+    }
+    triggerUIRender();
+  });
+
+  staleThresholdSelect?.addEventListener('change', () => {
+    triggerUIRender();
+  });
+
+  // Bulk Diagnostics Actions (Discard RAM / Save & Close / Close)
+  btnDiagDiscard?.addEventListener('click', async () => {
+    const ids = visibleFilteredOpenTabs
+      .filter(t => t.resource?.isDiscardable)
+      .map(t => t.id);
+    if (ids.length === 0) {
+      showToast('No discardable inactive tabs in current view.');
+      return;
+    }
+    const res = await chrome.runtime.sendMessage({ action: 'DISCARD_TABS', tabIds: ids });
+    const mbInfo = res?.freedMb > 0 ? ` (~${res.freedMb} MB freed)` : '';
+    showToast(`💤 Discarded ${res?.discardedCount || 0} tab(s)${mbInfo}!`);
+    await refresh();
+  });
+
+  btnDiagArchive?.addEventListener('click', async () => {
+    const targetCandidates = visibleFilteredOpenTabs.filter(t => !t.pinned);
+    if (targetCandidates.length === 0) {
+      showToast('No unpinned tabs in current filter to archive.');
+      return;
+    }
+    const label = diagFilter === 'stale' ? 'Stale Tabs' : 'Heavy Tabs';
+    const datePart = new Date().toLocaleDateString([], { day: '2-digit', month: '2-digit' });
+    const res = await chrome.runtime.sendMessage({
+      action: 'ARCHIVE_AND_CLOSE_TABS',
+      tabIds: targetCandidates.map(t => t.id),
+      snapshotName: `${label} Archive · ${datePart}`
+    });
+    if (res && res.ok) {
+      showToast(`💾 Archived & closed ${res.archivedCount} tab(s) (with groups)!`);
+      diagFilter = 'all';
+      await refresh();
+    } else {
+      showToast(res?.reason || 'Archive failed');
+    }
+  });
+
+  btnDiagClose?.addEventListener('click', () => {
+    if (visibleFilteredOpenTabs.length === 0) {
+      showToast('No matching tabs to close.');
+      return;
+    }
+    const breakdown = {};
+    for (const t of visibleFilteredOpenTabs) {
+      breakdown[t.domain] = (breakdown[t.domain] || 0) + 1;
+    }
+    showInlineConfirmationCard(
+      {
+        explanation: `Ready to close ${visibleFilteredOpenTabs.length} ${diagFilter} tab(s):`,
+        targetTabs: visibleFilteredOpenTabs,
+        domainBreakdown: breakdown
+      },
+      {
+        aiConfirmCard,
+        confirmBadgeCount,
+        confirmCardSummary,
+        inlineDomainBreakdown,
+        inlineTabsList,
+        btnInlineConfirm
+      }
+    );
+  });
+
+  // Pop-out & Reset handlers
   initWindowPopoutHandler(btnPopoutWindow);
 
   const btnResetAi = document.getElementById('btn-reset-ai');
@@ -205,171 +478,197 @@ document.addEventListener('DOMContentLoaded', () => {
       if (aiOutputBox) aiOutputBox.classList.add('hidden');
       if (aiLivePanel) aiLivePanel.classList.add('hidden');
       if (aiStatusDot) aiStatusDot.className = 'status-dot green';
-      if (aiStatusBadge) aiStatusBadge.textContent = 'Gemini Nano Active';
+      if (aiStatusBadge) aiStatusBadge.textContent = 'Gemini Nano';
       stopStatusTicker();
       hideInlineConfirmationCard(aiConfirmCard);
       await clearActiveAiState();
-      triggerUIRender();
+      if (activeMode === 'vault') {
+        vaultController.clearAiFilter();
+      } else {
+        diagFilter = 'all';
+        triggerUIRender();
+      }
       showToast('Widget state reset!');
     });
   }
 
-  initConfirmCardHandlers({
-    btnInlineCancel,
-    btnInlineConfirm,
-    aiConfirmCard
-  }, {
-    showToast,
-    refreshUI: refresh
+  initConfirmCardHandlers(
+    { btnInlineCancel, btnInlineConfirm, aiConfirmCard },
+    { showToast, refreshUI: refresh }
+  );
+
+  function buildAiOptions() {
+    return {
+      mode: activeMode,
+      scopeOption: scopeSelect.value,
+      vaultSnapshotId: vaultController.getSelectedSnapshotId(),
+      vaultWindowTarget: vaultController.getWindowTarget(),
+      elements: {
+        btnAiSend,
+        aiStatusDot,
+        aiStatusBadge,
+        aiLivePanel,
+        aiOutputBox,
+        aiOutputText,
+        tickerText,
+        aiLiveMetrics,
+        pipelineSteps,
+        searchInput,
+        aiConfirmCard,
+        confirmBadgeCount,
+        confirmCardSummary,
+        inlineDomainBreakdown,
+        inlineTabsList,
+        btnInlineConfirm
+      },
+      callbacks: {
+        showToast,
+        refreshUI: refresh,
+        onDiagnosticAction: (filterKind) => {
+          diagFilter = filterKind;
+          if (sortSelect) {
+            sortSelect.value = filterKind === 'stale' ? 'stale_idle' : 'heavy_ram';
+          }
+        },
+        onVaultAiResult: (msg) => {
+          vaultController.setAiMatchedIds(msg.matchedItemIds || []);
+        }
+      }
+    };
+  }
+
+  btnAiSend?.addEventListener('click', () => {
+    processAiCommand(aiPromptInput.value, buildAiOptions());
   });
 
-  if (btnAiSend) {
-    btnAiSend.addEventListener('click', () => {
-      processAiCommand(aiPromptInput.value, {
-        scopeOption: scopeSelect.value,
-        elements: {
-          btnAiSend,
-          aiStatusDot,
-          aiStatusBadge,
-          aiLivePanel,
-          aiOutputBox,
-          aiOutputText,
-          tickerText,
-          aiLiveMetrics,
-          pipelineSteps,
-          searchInput,
-          aiConfirmCard,
-          confirmBadgeCount,
-          confirmCardSummary,
-          inlineDomainBreakdown,
-          inlineTabsList,
-          btnInlineConfirm
-        },
-        callbacks: {
-          showToast,
-          refreshUI: refresh
-        }
-      });
-    });
-  }
+  aiPromptInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      processAiCommand(aiPromptInput.value, buildAiOptions());
+    }
+  });
 
-  if (aiPromptInput) {
-    aiPromptInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        processAiCommand(aiPromptInput.value, {
-          scopeOption: scopeSelect.value,
-          elements: {
-            btnAiSend,
-            aiStatusDot,
-            aiStatusBadge,
-            aiLivePanel,
-            aiOutputBox,
-            aiOutputText,
-            tickerText,
-            aiLiveMetrics,
-            pipelineSteps,
-            searchInput,
-            aiConfirmCard,
-            confirmBadgeCount,
-            confirmCardSummary,
-            inlineDomainBreakdown,
-            inlineTabsList,
-            btnInlineConfirm
-          },
-          callbacks: {
-            showToast,
-            refreshUI: refresh
-          }
-        });
-      }
-    });
-  }
-
-  aiChips.forEach(chip => {
+  document.querySelectorAll('.ai-chip').forEach(chip => {
     chip.addEventListener('click', () => {
       const cmd = chip.getAttribute('data-cmd');
       aiPromptInput.value = cmd;
-      processAiCommand(cmd, {
-        scopeOption: scopeSelect.value,
-        elements: {
-          btnAiSend,
-          aiStatusDot,
-          aiStatusBadge,
-          aiLivePanel,
-          aiOutputBox,
-          aiOutputText,
-          tickerText,
-          aiLiveMetrics,
-          pipelineSteps,
-          searchInput,
-          aiConfirmCard,
-          confirmBadgeCount,
-          confirmCardSummary,
-          inlineDomainBreakdown,
-          inlineTabsList,
-          btnInlineConfirm
-        },
-        callbacks: {
-          showToast,
-          refreshUI: refresh
-        }
-      });
+      processAiCommand(cmd, buildAiOptions());
     });
   });
 
-  scopeSelect.addEventListener('change', () => {
-    refresh();
-  });
+  scopeSelect?.addEventListener('change', () => refresh());
+  sortSelect?.addEventListener('change', () => triggerUIRender());
+  searchInput?.addEventListener('input', () => triggerUIRender());
 
-  if (sortSelect) {
-    sortSelect.addEventListener('change', () => {
-      triggerUIRender();
-    });
-  }
-
-  searchInput.addEventListener('input', () => {
-    triggerUIRender();
-  });
-
-  const btnToggleAll = document.getElementById('btn-toggle-all');
-  if (btnToggleAll) {
-    btnToggleAll.addEventListener('click', () => {
+  btnToggleAll?.addEventListener('click', () => {
+    if (activeMode === 'vault') {
+      vaultController.toggleExpandAll();
+    } else {
       allExpanded = !allExpanded;
       triggerUIRender();
-    });
-  }
+    }
+  });
 
-  btnDownload.addEventListener('click', async () => {
+  // Save Snapshot to Chrome Storage Vault
+  btnSaveVault?.addEventListener('click', async () => {
     if (!currentExportData) await fetchTabExportData();
+    const snap = await saveSnapshotFromExportData(currentExportData, {
+      scope: scopeSelect.value
+    });
+    await vaultController.updateBadgeCountOnly();
+    const grpInfo = snap.totalGroups > 0 ? ` & ${snap.totalGroups} group(s)` : '';
+    showToast(`💾 Saved ${snap.totalTabs} tabs${grpInfo} to Chrome Storage!`);
+  });
 
+  // Download JSON
+  btnDownload?.addEventListener('click', async () => {
+    if (!currentExportData) await fetchTabExportData();
     const jsonStr = JSON.stringify(currentExportData, null, 2);
     const blob = new Blob([jsonStr], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-
     const dateStr = new Date().toISOString().slice(0, 10);
-    const fileName = `chrome-tabs-export-${dateStr}.json`;
-
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = `chrome-tabs-export-${dateStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-
-    showToast('Downloaded JSON file!');
+    showToast('Downloaded JSON file (with groups)!');
   });
 
-  btnCopy.addEventListener('click', async () => {
+  // Copy JSON
+  btnCopy?.addEventListener('click', async () => {
     if (!currentExportData) await fetchTabExportData();
-
     const jsonStr = JSON.stringify(currentExportData, null, 2);
     try {
       await navigator.clipboard.writeText(jsonStr);
       showToast('JSON copied to clipboard!');
-    } catch (err) {
-      console.error('Failed to copy to clipboard:', err);
+    } catch {
       showToast('Failed to copy');
+    }
+  });
+
+  // Import JSON File Modal Handlers
+  btnRestoreTrigger?.addEventListener('click', () => fileInput?.click());
+
+  fileInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const previewRecord = createSnapshotRecordFromExportData(parsed, {
+        name: file.name.replace(/\.json$/i, '')
+      });
+
+      if (previewRecord.items.length === 0) {
+        showToast('JSON file contains no restorable tabs.');
+        return;
+      }
+
+      pendingImportedJson = { parsed, fileName: file.name.replace(/\.json$/i, ''), previewRecord };
+      if (modalSummary) {
+        modalSummary.textContent = `Found ${previewRecord.totalTabs} tab(s) across ${previewRecord.totalDomains} domain(s) and ${previewRecord.totalGroups} Tab Group(s).`;
+      }
+      restoreModal?.classList.remove('hidden');
+    } catch {
+      showToast('Invalid JSON file format.');
+    }
+  });
+
+  const closeImportModal = () => {
+    restoreModal?.classList.add('hidden');
+    pendingImportedJson = null;
+  };
+
+  modalClose?.addEventListener('click', closeImportModal);
+  btnCancelRestore?.addEventListener('click', closeImportModal);
+
+  btnConfirmRestore?.addEventListener('click', async () => {
+    if (!pendingImportedJson) return;
+    const mode = importActionMode ? importActionMode.value : 'vault_and_restore';
+    const targetWin = restoreWindowTarget ? restoreWindowTarget.value : 'new';
+    const { parsed, fileName, previewRecord } = pendingImportedJson;
+
+    closeImportModal();
+
+    if (mode === 'vault_and_restore' || mode === 'vault_only') {
+      await saveSnapshotFromExportData(parsed, { name: `Imported · ${fileName}` });
+      await vaultController.updateBadgeCountOnly();
+    }
+
+    if (mode === 'vault_and_restore' || mode === 'restore_only') {
+      const res = await chrome.runtime.sendMessage({
+        action: 'RESTORE_TABS_BATCH',
+        items: previewRecord.items,
+        options: { windowTarget: targetWin, preserveGroups: true }
+      });
+      showToast(`Restored ${res?.restoredCount || 0} tab(s) & ${res?.restoredGroupsCount || 0} group(s)!`);
+    } else {
+      showToast(`Saved "${fileName}" into Chrome Storage!`);
+      await switchMode('vault');
     }
   });
 

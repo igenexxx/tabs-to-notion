@@ -17,32 +17,51 @@
           </svg>
         </div>
         <div>
-          <h1 class="app-title">Tabs Exporter</h1>
-          <span class="app-subtitle">JSON Domain Exporter</span>
+          <h1 class="app-title">Tabs &amp; Vault Manager</h1>
+          <span class="app-subtitle">AI Dedupe · Chrome Vault · Diagnostics</span>
         </div>
       </div>
-      <button id="btn-popout-window" class="btn-icon" title="Open as Standalone Window (prevents auto-closing on click outside)">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-          <polyline points="15 3 21 3 21 9"></polyline>
-          <line x1="10" y1="14" x2="21" y2="3"></line>
-        </svg>
-      </button>
+      <div class="header-actions">
+        <button id="btn-dup-guard-toggle" class="btn-icon guard-pill active" title="Prompt to switch when opening an already-open URL (Omnibox shortcut: type 'tt ' in address bar)">
+          🛡️ Guard: ON
+        </button>
+        <button id="btn-popout-window" class="btn-icon" title="Open as Standalone Window (prevents auto-closing on click outside)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+        </button>
+      </div>
     </header>
 
-    <!-- Stat Summary Cards -->
-    <div class="stats-grid">
-      <div class="stat-card">
+    <!-- Mode Switcher: Open Tabs vs Saved Storage -->
+    <div class="mode-switcher">
+      <button id="tab-mode-open" class="mode-tab active">
+        🌐 Open Tabs <span id="open-count-pill" class="mode-pill">0</span>
+      </button>
+      <button id="tab-mode-vault" class="mode-tab">
+        🗄️ Saved Storage <span id="vault-count-pill" class="mode-pill">0</span>
+      </button>
+    </div>
+
+    <!-- Stat Summary Cards (Interactive in Open Mode for Stale / Heavy filtering) -->
+    <div class="stats-grid stats-grid-4">
+      <div class="stat-card" id="stat-card-tabs" title="Show all tabs">
         <span class="stat-value" id="total-tabs">0</span>
-        <span class="stat-label">Tabs</span>
+        <span class="stat-label" id="label-total-tabs">Tabs</span>
       </div>
-      <div class="stat-card">
+      <div class="stat-card" id="stat-card-domains">
         <span class="stat-value" id="total-domains">0</span>
-        <span class="stat-label">Domains</span>
+        <span class="stat-label" id="label-total-domains">Domains</span>
       </div>
-      <div class="stat-card">
-        <span class="stat-value" id="total-groups">0</span>
-        <span class="stat-label">Groups</span>
+      <div class="stat-card clickable" id="stat-card-stale" title="Click to filter Stale (inactive) tabs">
+        <span class="stat-value amber" id="total-stale">0</span>
+        <span class="stat-label" id="label-total-stale">🕸️ Stale</span>
+      </div>
+      <div class="stat-card clickable" id="stat-card-heavy" title="Click to filter Heavy (RAM/DOM) tabs">
+        <span class="stat-value coral" id="total-heavy">0</span>
+        <span class="stat-label" id="label-total-heavy">🔥 Heavy</span>
       </div>
     </div>
 
@@ -53,10 +72,10 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/>
           </svg>
-          <span class="ai-title">AI Tab Manager</span>
+          <span id="ai-section-title" class="ai-title">AI Tab Manager</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
-          <button id="btn-reset-ai" class="btn-icon" style="padding: 2px 6px; font-size: 10px;" title="Reset widget state & clear AI results">
+          <button id="btn-reset-ai" class="btn-icon" style="padding: 2px 6px; font-size: 10px;" title="Reset widget state &amp; clear AI results">
             🔄 Reset
           </button>
           <div class="ai-status-badge-container">
@@ -67,7 +86,7 @@
       </div>
 
       <div class="ai-input-row">
-        <input type="text" id="ai-prompt-input" placeholder="Ask AI: 'Group by domain', 'Close duplicates', 'Summarize'..." />
+        <input type="text" id="ai-prompt-input" placeholder="Ask AI: 'Close duplicates', 'Show heavy tabs', 'Group by domain'..." />
         <button id="btn-ai-send" class="btn-ai-send" title="Send AI command">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -76,10 +95,20 @@
         </button>
       </div>
 
-      <div class="ai-chips">
-        <button class="ai-chip" data-cmd="Group tabs by domain">🪄 Group by domain</button>
+      <!-- Quick Chips for Open Tabs -->
+      <div id="ai-chips-open" class="ai-chips">
         <button class="ai-chip" data-cmd="Close duplicate tabs">🧹 Close duplicates</button>
-        <button class="ai-chip" data-cmd="Summarize tab status">📊 Status summary</button>
+        <button class="ai-chip" data-cmd="Group tabs by domain">🪄 Group by domain</button>
+        <button class="ai-chip" data-cmd="Show stale inactive tabs">🕸️ Stale tabs</button>
+        <button class="ai-chip" data-cmd="Show heavy memory tabs">🔥 Heavy RAM</button>
+      </div>
+
+      <!-- Quick Chips for Saved Storage Vault -->
+      <div id="ai-chips-vault" class="ai-chips hidden">
+        <button class="ai-chip" data-cmd="Найди вкладки за сегодня">🔎 За сегодня</button>
+        <button class="ai-chip" data-cmd="Найди вкладки про код и разработку">💻 Код и GitHub</button>
+        <button class="ai-chip" data-cmd="Найди статьи и документацию">📄 Доки и статьи</button>
+        <button class="ai-chip" data-cmd="Покажи закреплённые вкладки">📌 Pinned</button>
       </div>
 
       <!-- Real-Time Nano Live Status & Ticker Panel -->
@@ -128,59 +157,131 @@
 
         <div class="inline-confirm-actions">
           <button id="btn-inline-cancel" class="btn btn-secondary">Cancel</button>
-          <button id="btn-inline-confirm" class="btn btn-danger">Confirm & Close Tabs</button>
+          <button id="btn-inline-confirm" class="btn btn-danger">Confirm &amp; Close Tabs</button>
         </div>
       </div>
     </div>
 
-    <!-- Controls & Scope Options -->
-    <div class="controls-section">
-      <div class="control-row">
-        <label for="scope-select" class="control-label">Scope:</label>
-        <select id="scope-select" class="select-input">
-          <option value="all" selected>All Windows</option>
-          <option value="current">Current Window</option>
-        </select>
-
-        <label for="sort-select" class="control-label" style="margin-left: 10px;">Sort:</label>
-        <select id="sort-select" class="select-input">
-          <option value="domain_default" selected>Default (By Domain)</option>
-          <option value="age_grouped">By Age (Grouped)</option>
-          <option value="age_flat">By Age (Flat List)</option>
-        </select>
+    <!-- OPEN TABS CONTROLS PANEL -->
+    <div id="open-mode-panel" class="mode-panel">
+      <!-- Contextual Stale / Heavy Action Bar -->
+      <div id="diag-action-bar" class="diag-action-bar hidden">
+        <div class="diag-bar-top">
+          <span id="diag-filter-label" class="diag-filter-title">🕸️ Stale Tabs</span>
+          <div id="stale-threshold-wrap" class="diag-threshold-wrap">
+            <label for="stale-threshold-select" class="diag-mini-label">Idle &ge;</label>
+            <select id="stale-threshold-select" class="select-input select-mini">
+              <option value="4">4h</option>
+              <option value="24" selected>24h</option>
+              <option value="72">3d</option>
+              <option value="168">7d</option>
+            </select>
+          </div>
+          <button id="btn-diag-clear" class="btn-icon diag-clear-btn" title="Exit filter">✕ All</button>
+        </div>
+        <div class="diag-bar-buttons">
+          <button id="btn-diag-discard" class="btn btn-secondary" title="Unload tabs from RAM while keeping them in tab bar &amp; groups">💤 Discard RAM</button>
+          <button id="btn-diag-archive" class="btn btn-accent" title="Save these tabs (with groups) to Chrome Storage and close them">💾 Save &amp; Close</button>
+          <button id="btn-diag-close" class="btn btn-danger" title="Close filtered tabs">🗑️ Close</button>
+        </div>
       </div>
 
-      <div class="search-box">
-        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"></circle>
-          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        </svg>
-        <input type="text" id="search-input" placeholder="Search domain or tab title..." />
+      <div class="controls-section">
+        <div class="control-row">
+          <label for="scope-select" class="control-label">Scope:</label>
+          <select id="scope-select" class="select-input">
+            <option value="all" selected>All Windows</option>
+            <option value="current">Current Win</option>
+          </select>
+
+          <label for="sort-select" class="control-label" style="margin-left: 6px;">View:</label>
+          <select id="sort-select" class="select-input">
+            <option value="domain_default" selected>By Domain</option>
+            <option value="tab_group">By Tab Group</option>
+            <option value="stale_idle">By Idle (Stale)</option>
+            <option value="heavy_ram">By RAM (Heavy)</option>
+            <option value="age_grouped">By Age (Domain)</option>
+            <option value="age_flat">By Age (Flat)</option>
+          </select>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="search-input" placeholder="Search open tab title, domain, URL, or group..." />
+        </div>
+      </div>
+
+      <!-- Action Buttons (4-col) -->
+      <div class="actions-bar actions-bar-4">
+        <button id="btn-save-vault" class="btn btn-primary" title="Save snapshot (with Tab Groups) into Chrome Storage">
+          💾 Save Vault
+        </button>
+        <button id="btn-download" class="btn btn-secondary" title="Download as .json file">
+          ⬇️ JSON
+        </button>
+        <button id="btn-copy" class="btn btn-secondary" title="Copy JSON to clipboard">
+          📋 Copy
+        </button>
+        <button id="btn-restore-trigger" class="btn btn-accent" title="Import saved .json file">
+          📂 Import
+        </button>
       </div>
     </div>
 
+    <!-- SAVED STORAGE VAULT CONTROLS PANEL -->
+    <div id="vault-mode-panel" class="mode-panel hidden">
+      <div class="controls-section">
+        <div class="control-row">
+          <label for="vault-snapshot-select" class="control-label">Snapshot:</label>
+          <select id="vault-snapshot-select" class="select-input vault-snap-select">
+            <option value="all" selected>All Saved Snapshots</option>
+          </select>
+          <button id="btn-vault-delete-snap" class="btn-icon" title="Delete selected snapshot">🗑️</button>
+        </div>
 
-    <!-- Action Buttons -->
-    <div class="actions-bar">
-      <button id="btn-download" class="btn btn-primary">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/>
-        </svg>
-        Download
-      </button>
-      <button id="btn-copy" class="btn btn-secondary">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
-        </svg>
-        Copy
-      </button>
-      <button id="btn-restore-trigger" class="btn btn-accent">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
-        </svg>
-        Restore
-      </button>
+        <div class="control-row control-row-compact">
+          <select id="vault-group-by" class="select-input" title="Group saved items by Domain or Chrome Tab Group">
+            <option value="domain" selected>🌐 By Domain</option>
+            <option value="group">🗂️ By Tab Group</option>
+          </select>
+
+          <select id="vault-date-filter" class="select-input" title="Filter by created/saved date">
+            <option value="all" selected>📅 All Dates</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="7d">Last 7 Days</option>
+            <option value="30d">Last 30 Days</option>
+          </select>
+
+          <select id="vault-restore-target" class="select-input" title="Target window when restoring">
+            <option value="current" selected>Current Win</option>
+            <option value="new">New Window</option>
+          </select>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="vault-search-input" placeholder="Filter saved title, URL, domain, or group..." />
+        </div>
+      </div>
+
+      <div class="actions-bar vault-actions-bar">
+        <button id="btn-vault-restore-all" class="btn btn-primary">
+          🔄 Restore All (with Groups)
+        </button>
+        <button id="btn-vault-clear-ai" class="btn btn-secondary hidden">
+          ✕ Clear AI Filter
+        </button>
+        <button id="btn-vault-import" class="btn btn-accent">
+          📂 Import JSON
+        </button>
+      </div>
     </div>
 
     <!-- Hidden file input -->
@@ -189,28 +290,36 @@
     <!-- Preview Section -->
     <div class="preview-header">
       <div class="preview-title-area">
-        <span>Grouped Domains Preview</span>
+        <span id="preview-title-text">Grouped Domains Preview</span>
         <button id="btn-toggle-all" class="text-btn">Expand All</button>
       </div>
       <span id="domain-count-badge" class="badge">0 domains</span>
     </div>
 
     <div id="domains-list" class="domains-list">
-      <!-- Domain cards will be dynamically rendered here -->
       <div class="loading-state">Loading tabs data...</div>
     </div>
   </div>
 
-  <!-- Restore Modal -->
+  <!-- Import / Restore JSON Modal -->
   <div id="restore-modal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 class="modal-title">Restore Tabs & Groups</h3>
+        <h3 class="modal-title">Import Tabs &amp; Groups JSON</h3>
         <button id="modal-close" class="modal-close-btn">&times;</button>
       </div>
       <div class="modal-body">
-        <p id="modal-summary" class="modal-summary-text">Ready to restore tabs from JSON.</p>
-        
+        <p id="modal-summary" class="modal-summary-text">Ready to import JSON snapshot.</p>
+
+        <div class="modal-field">
+          <label for="import-action-mode" class="control-label">Action:</label>
+          <select id="import-action-mode" class="select-input modal-select" style="width: 185px;">
+            <option value="vault_and_restore" selected>Save to Storage &amp; Restore</option>
+            <option value="vault_only">Save to Storage Only</option>
+            <option value="restore_only">Restore Tabs Only</option>
+          </select>
+        </div>
+
         <div class="modal-field">
           <label for="restore-window-target" class="control-label">Target Window:</label>
           <select id="restore-window-target" class="select-input modal-select">
@@ -221,9 +330,11 @@
       </div>
       <div class="modal-footer">
         <button id="btn-cancel-restore" class="btn btn-secondary">Cancel</button>
-        <button id="btn-confirm-restore" class="btn btn-primary">Start Restore</button>
+        <button id="btn-confirm-restore" class="btn btn-primary">Confirm Import</button>
       </div>
     </div>
+  </div>
+
   <!-- Close Tabs Confirmation Modal -->
   <div id="close-confirm-modal" class="modal-overlay hidden">
     <div class="modal-card">
@@ -233,7 +344,7 @@
       </div>
       <div class="modal-body">
         <p id="close-modal-summary" class="modal-summary-text">Analytics: Ready to close tabs.</p>
-        
+
         <div class="close-analytics-card">
           <div class="analytics-header">Domains Analytics Breakdown:</div>
           <div id="close-domain-breakdown" class="domain-breakdown-list"></div>
@@ -246,7 +357,7 @@
       </div>
       <div class="modal-footer">
         <button id="btn-cancel-close" class="btn btn-secondary">Cancel</button>
-        <button id="btn-confirm-close" class="btn btn-danger">Confirm & Close Tabs</button>
+        <button id="btn-confirm-close" class="btn btn-danger">Confirm &amp; Close Tabs</button>
       </div>
     </div>
   </div>
@@ -255,7 +366,6 @@
   <div id="toast" class="toast hidden">
     <span id="toast-message">Copied to clipboard!</span>
   </div>
-
 
   <script type="module" src="popup.js"></script>
 </body>

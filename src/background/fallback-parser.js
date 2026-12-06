@@ -3,17 +3,106 @@
  */
 
 import { extractDomain } from '../utils/domain-utils.js';
+import { findDuplicateTabs, isDuplicateCommand } from '../utils/tab-dedupe.js';
+import { evaluateStaleStatus } from '../utils/tab-diagnostics.js';
+import { getTabMetadataMap } from './tab-tracker.js';
+import { getCachedResourceProfile } from './resource-probe.js';
 
 export async function fallbackIntentParser(userPrompt, tabs) {
   const promptLower = (userPrompt || '').toLowerCase();
 
+  // Heavy / RAM / Resource queries & discard commands
+  const isHeavyQuery = (
+    promptLower.includes('heavy') ||
+    promptLower.includes('memory') ||
+    promptLower.includes('ram') ||
+    promptLower.includes('тяжел') ||
+    promptLower.includes('тяжёл') ||
+    promptLower.includes('памят') ||
+    promptLower.includes('ресурс') ||
+    promptLower.includes('жрут') ||
+    promptLower.includes('нагруж')
+  );
+
+  const isDiscardCmd = (
+    promptLower.includes('discard') ||
+    promptLower.includes('unload') ||
+    promptLower.includes('freeze') ||
+    promptLower.includes('выгруз') ||
+    promptLower.includes('освобод') ||
+    promptLower.includes('усып')
+  );
+
+  if (isHeavyQuery || isDiscardCmd) {
+    const heavyTabs = tabs.filter(t => {
+      const profile = getCachedResourceProfile(t.id);
+      return profile && profile.isHeavy;
+    });
+
+    if (isDiscardCmd) {
+      const discardTargets = (heavyTabs.length > 0 ? heavyTabs : tabs)
+        .filter(t => !t.active && !t.audible && !t.discarded)
+        .map(t => t.id);
+
+      return {
+        action: 'discard_tabs',
+        tabIds: discardTargets,
+        filterTerm: null,
+        explanation: discardTargets.length > 0
+          ? `Unloading ${discardTargets.length} tab(s) from RAM while keeping them in tab bar.`
+          : 'No inactive tabs available to discard right now.'
+      };
+    }
+
+    return {
+      action: 'filter_heavy',
+      tabIds: heavyTabs.map(t => t.id),
+      filterTerm: null,
+      explanation: heavyTabs.length > 0
+        ? `Highlighted ${heavyTabs.length} heavy resource tab(s).`
+        : 'Switched to Heavy Resource tabs view.'
+    };
+  }
+
+  // Stale / Forgotten / Idle tabs queries
+  if (
+    promptLower.includes('stale') ||
+    promptLower.includes('idle') ||
+    promptLower.includes('inactive') ||
+    promptLower.includes('forgotten') ||
+    promptLower.includes('забыт') ||
+    promptLower.includes('простаив') ||
+    promptLower.includes('не использ') ||
+    promptLower.includes('не открыва')
+  ) {
+    const metaMap = await getTabMetadataMap(tabs);
+    const nowMs = Date.now();
+    const staleTabs = tabs.filter(t => evaluateStaleStatus(t, metaMap.get(t.id), nowMs, 24).isStale);
+
+    return {
+      action: 'filter_stale',
+      tabIds: staleTabs.map(t => t.id),
+      filterTerm: null,
+      explanation: staleTabs.length > 0
+        ? `Found ${staleTabs.length} stale tab(s) inactive for over 24h.`
+        : 'No stale tabs over 24h found — switched to Stale filter.'
+    };
+  }
+
   // Oldest tabs / tabs open longest (e.g. "какие вкладки висят дольше всего", "oldest tabs", "open longest")
-  if (promptLower.includes('дольше') || promptLower.includes('висят') || promptLower.includes('давние') || promptLower.includes('старые') || promptLower.includes('oldest') || promptLower.includes('longest')) {
+  if (
+    promptLower.includes('дольше') ||
+    promptLower.includes('висят') ||
+    promptLower.includes('давние') ||
+    promptLower.includes('старые') ||
+    promptLower.includes('oldest') ||
+    promptLower.includes('longest')
+  ) {
     try {
-      const allStorage = await chrome.storage.local.get(null);
+      const metaMap = await getTabMetadataMap(tabs);
       const nowMs = Date.now();
       const tabAges = tabs.map(t => {
-        const meta = allStorage[`tab_meta_${t.id}`] || {};
+        const meta = metaMap.get(t.id) || {};
         const createdIso = meta.createdAt || new Date().toISOString();
         const createdMs = new Date(createdIso).getTime();
         const ageMinutes = Math.max(0, Math.round((nowMs - createdMs) / (1000 * 60)));
@@ -45,7 +134,10 @@ export async function fallbackIntentParser(userPrompt, tabs) {
   }
 
   // Tab grouping
-  if ((promptLower.includes('group') || promptLower.includes('групп')) && (promptLower.includes('domain') || promptLower.includes('host') || promptLower.includes('домен'))) {
+  if (
+    (promptLower.includes('group') || promptLower.includes('групп')) &&
+    (promptLower.includes('domain') || promptLower.includes('host') || promptLower.includes('домен'))
+  ) {
     return {
       action: 'group_by_domain',
       filterTerm: null,
@@ -54,33 +146,37 @@ export async function fallbackIntentParser(userPrompt, tabs) {
   }
 
   // Close specific tabs or duplicates (English + Russian)
-  const isCloseCmd = promptLower.includes('close') || promptLower.includes('remove') || promptLower.includes('delete') ||
-                     promptLower.includes('закр') || promptLower.includes('удал') || promptLower.includes('убер') || promptLower.includes('очист');
+  const isCloseCmd = (
+    promptLower.includes('close') ||
+    promptLower.includes('remove') ||
+    promptLower.includes('delete') ||
+    promptLower.includes('закр') ||
+    promptLower.includes('удал') ||
+    promptLower.includes('убер') ||
+    promptLower.includes('убр') ||
+    promptLower.includes('очист')
+  );
 
-  if (isCloseCmd) {
-    if (promptLower.includes('duplicate') || promptLower.includes('same') || promptLower.includes('дублик') || promptLower.includes('повтор')) {
-      const seenUrls = new Set();
-      const duplicateIds = [];
-      for (const t of tabs) {
-        if (t.url && seenUrls.has(t.url)) {
-          duplicateIds.push(t.id);
-        } else if (t.url) {
-          seenUrls.add(t.url);
-        }
-      }
+  if (isCloseCmd || isDuplicateCommand(promptLower)) {
+    if (
+      isDuplicateCommand(promptLower) ||
+      promptLower.includes('same') ||
+      promptLower.includes('одинаков')
+    ) {
+      const { duplicateIds } = findDuplicateTabs(tabs);
       return {
         action: 'close_duplicates',
         tabIds: duplicateIds,
         filterTerm: null,
-        explanation: duplicateIds.length > 0 
-          ? `Found ${duplicateIds.length} duplicate tab(s) ready to close.` 
+        explanation: duplicateIds.length > 0
+          ? `Found ${duplicateIds.length} duplicate tab(s) ready to close (preserving pinned/active/grouped originals).`
           : 'No duplicate tabs were found across open windows.'
       };
     }
 
     // Extract match keyword (e.g. "close tabs with gmail", "можешь закрыть все табки gmail?")
     const matchTerm = promptLower
-      .replace(/^(could you please |please |can you |would you |можешь |пожалуйста |закрой |закрыть |удали |удалить |убрать |delete |close |remove )+/gi, '')
+      .replace(/^(could you please |please |can you |would you |можешь |пожалуйста |закрой |закрыть |удали |удалить |убрать |убери |delete |close |remove )+/gi, '')
       .replace(/(все|всех|всеми|табки|табок|вкладки|вкладок|tabs?|with|matching|about|on|for)+/gi, '')
       .trim();
 
@@ -105,7 +201,14 @@ export async function fallbackIntentParser(userPrompt, tabs) {
   }
 
   // Domain analytics (e.g. "most used domain", "самый популярный домен")
-  if (promptLower.includes('most used') || promptLower.includes('top domain') || promptLower.includes('popular') || promptLower.includes('самый') || promptLower.includes('частый') || promptLower.includes('популяр')) {
+  if (
+    promptLower.includes('most used') ||
+    promptLower.includes('top domain') ||
+    promptLower.includes('popular') ||
+    promptLower.includes('самый') ||
+    promptLower.includes('частый') ||
+    promptLower.includes('популяр')
+  ) {
     const domainCounts = new Map();
     for (const t of tabs) {
       const d = extractDomain(t.url);

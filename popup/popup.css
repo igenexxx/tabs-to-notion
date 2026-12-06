@@ -1109,3 +1109,323 @@ body {
   opacity: 0;
   transform: translate(-50%, 10px);
 }
+
+
+/* --- v1.1 Additions: Vault Switcher, Stale/Heavy Diagnostics & Group Restoration --- */
+
+.hidden {
+  display: none !important;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guard-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 8px;
+  color: var(--text-dim);
+}
+
+.guard-pill.active {
+  color: var(--accent-green);
+  border-color: rgba(166, 227, 161, 0.4);
+  background: rgba(166, 227, 161, 0.1);
+}
+
+/* Mode Switcher */
+.mode-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 3px;
+}
+
+.mode-tab {
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.mode-tab:hover {
+  color: var(--text-primary);
+}
+
+.mode-tab.active {
+  background: var(--bg-card);
+  color: var(--accent-purple);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(203, 166, 247, 0.3);
+}
+
+.mode-pill {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(203, 166, 247, 0.15);
+  color: var(--accent-purple);
+}
+
+/* 4-column Stats Grid */
+.stats-grid-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.stats-grid-4 .stat-card {
+  padding: 7px 4px;
+}
+
+.stats-grid-4 .stat-value {
+  font-size: 15px;
+}
+
+.stats-grid-4 .stat-label {
+  font-size: 9px;
+}
+
+.stat-value.amber {
+  color: #f9e2af;
+}
+
+.stat-value.coral {
+  color: #f38ba8;
+}
+
+.stat-card.clickable {
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stat-card.clickable:hover {
+  border-color: var(--accent-purple);
+  background: var(--bg-card-hover);
+}
+
+.stat-card.active-filter {
+  border-color: var(--accent-purple);
+  background: rgba(203, 166, 247, 0.14);
+  box-shadow: 0 0 0 1px rgba(203, 166, 247, 0.35);
+}
+
+.mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Diagnostics Action Bar (Stale / Heavy) */
+.diag-action-bar {
+  background: var(--bg-card);
+  border: 1px solid rgba(249, 226, 175, 0.35);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.diag-filter-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f9e2af;
+}
+
+.diag-threshold-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.diag-mini-label {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.select-mini {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+.diag-clear-btn {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.diag-bar-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.actions-bar-4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.btn-accent {
+  background: rgba(137, 180, 250, 0.16);
+  color: var(--accent-blue);
+  border: 1px solid rgba(137, 180, 250, 0.35);
+}
+
+/* Vault Controls */
+.vault-snap-select {
+  flex: 1;
+  max-width: 265px;
+  text-overflow: ellipsis;
+}
+
+.control-row-compact {
+  gap: 5px;
+}
+
+.control-row-compact .select-input {
+  flex: 1;
+  font-size: 11px;
+  padding: 4px 5px;
+}
+
+.vault-actions-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.vault-actions-bar #btn-vault-restore-all {
+  flex: 2;
+}
+
+.vault-actions-bar #btn-vault-import,
+.vault-actions-bar #btn-vault-clear-ai {
+  flex: 1;
+}
+
+/* Resource, Stale & Vault Item Pills + Mini Actions */
+.tab-badges-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tab-stale-pill {
+  font-size: 9px;
+  font-weight: 700;
+  color: #f9e2af;
+  background: rgba(249, 226, 175, 0.13);
+  border: 1px solid rgba(249, 226, 175, 0.32);
+  padding: 1px 5px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.tab-resource-pill {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.tab-resource-pill.heavy {
+  color: #f38ba8;
+  background: rgba(243, 139, 168, 0.15);
+  border: 1px solid rgba(243, 139, 168, 0.38);
+}
+
+.tab-resource-pill.moderate {
+  color: #fab387;
+  background: rgba(250, 179, 135, 0.14);
+  border: 1px solid rgba(250, 179, 135, 0.32);
+}
+
+.tab-resource-pill.discarded {
+  color: var(--accent-blue);
+  background: rgba(137, 180, 250, 0.12);
+  border: 1px solid rgba(137, 180, 250, 0.28);
+}
+
+.tab-resource-pill.light {
+  color: var(--text-secondary);
+  background: rgba(166, 173, 200, 0.08);
+  border: 1px solid rgba(166, 173, 200, 0.2);
+}
+
+.tab-open-pill {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--accent-green);
+  background: rgba(166, 227, 161, 0.14);
+  border: 1px solid rgba(166, 227, 161, 0.35);
+  padding: 1px 5px;
+  border-radius: 7px;
+}
+
+.tab-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-mini-action {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-mini-action:hover {
+  border-color: var(--accent-purple);
+  color: var(--accent-purple);
+  background: var(--bg-card-hover);
+}
+
+.btn-mini-action.restore-btn {
+  color: var(--accent-green);
+  border-color: rgba(166, 227, 161, 0.35);
+  background: rgba(166, 227, 161, 0.1);
+}
+
+.btn-mini-action.restore-btn:hover {
+  background: rgba(166, 227, 161, 0.22);
+}
+
+.btn-mini-action.switch-btn {
+  color: var(--accent-blue);
+  border-color: rgba(137, 180, 250, 0.4);
+  background: rgba(137, 180, 250, 0.12);
+}
+
+.btn-mini-action.danger:hover {
+  border-color: #f38ba8;
+  color: #f38ba8;
+}

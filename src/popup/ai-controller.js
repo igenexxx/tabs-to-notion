@@ -1,5 +1,5 @@
 /**
- * AI Port Messaging Controller & Live Status Ticker
+ * AI Port Messaging Controller & Live Status Ticker (Open Tabs + Saved Vault Search)
  */
 
 import { escapeHtml } from '../utils/date-utils.js';
@@ -7,21 +7,13 @@ import { saveActiveAiState, clearActiveAiState } from './state-manager.js';
 import { showInlineConfirmationCard, hideInlineConfirmationCard } from './confirm-card.js';
 
 const tickerMessages = [
-  'Checking AI status & scanning open tab context...',
-  'Counting tab domains & calculating open durations...',
+  'Checking AI status & scanning tab context...',
+  'Counting domains, groups & idle durations...',
   'Asking local Gemini Nano model to analyze intent...',
-  'Checking if model needs another cup of coffee...',
-  'Searching for duplicate tabs across open windows...',
-  'Grouping tabs into neat domain categories...',
+  'Searching for duplicate & resource-heavy tabs...',
+  'Matching semantic topics & timestamps in Vault...',
   'Tokens streaming in real-time from Gemini Nano...',
-  'Formatting analytical response & preparing action...',
-  'Deciphering browser tab title hieroglyphs...',
-  'Double-checking tab creation timestamps in storage...',
-  'Running semantic classification on target query...',
-  'Consulting extension service worker oracle...',
-  'Optimizing layout preview for open tabs...',
-  'Gemini Nano engine processing final tokens...',
-  'Finalizing AI action and rendering stats...'
+  'Formatting analytical response & preparing action...'
 ];
 
 let tickerInterval = null;
@@ -65,8 +57,8 @@ export function startStatusTicker(tickerText, aiLiveMetrics) {
   timerInterval = setInterval(() => {
     const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
     if (aiLiveMetrics) {
-      aiLiveMetrics.textContent = currentTokenCount > 0 
-        ? `⏱️ ${elapsedSec}s | ${currentTokenCount} tokens` 
+      aiLiveMetrics.textContent = currentTokenCount > 0
+        ? `⏱️ ${elapsedSec}s | ${currentTokenCount} tokens`
         : `⏱️ ${elapsedSec}s`;
     }
   }, 100);
@@ -81,7 +73,10 @@ export function stopStatusTicker() {
 
 export function processAiCommand(userPrompt, options) {
   const {
+    mode = 'open',
     scopeOption,
+    vaultSnapshotId = 'all',
+    vaultWindowTarget = 'current',
     elements: {
       btnAiSend,
       aiStatusDot,
@@ -102,7 +97,9 @@ export function processAiCommand(userPrompt, options) {
     },
     callbacks: {
       showToast,
-      refreshUI
+      refreshUI,
+      onDiagnosticAction,
+      onVaultAiResult
     }
   } = options;
 
@@ -124,11 +121,20 @@ export function processAiCommand(userPrompt, options) {
 
   const port = chrome.runtime.connect({ name: 'ai_stream' });
 
-  port.postMessage({
-    type: 'START_AI_COMMAND',
-    prompt: userPrompt,
-    scope: scopeOption
-  });
+  if (mode === 'vault') {
+    port.postMessage({
+      type: 'START_VAULT_AI_COMMAND',
+      prompt: userPrompt,
+      snapshotId: vaultSnapshotId,
+      windowTarget: vaultWindowTarget
+    });
+  } else {
+    port.postMessage({
+      type: 'START_AI_COMMAND',
+      prompt: userPrompt,
+      scope: scopeOption
+    });
+  }
 
   port.onMessage.addListener(async (msg) => {
     if (msg.type === 'STATUS') {
@@ -154,11 +160,6 @@ export function processAiCommand(userPrompt, options) {
       btnAiSend.disabled = false;
 
       const isFallback = !!msg.isFallback;
-      console.log('[AI Controller] Stream COMPLETE:', msg);
-      if (isFallback) {
-        console.warn('[AI Controller] Fallback Triggered Reason:', msg.fallbackReason);
-        console.warn('[AI Controller] Fallback Raw LLM Output:', msg.rawLlmResponse);
-      }
 
       if (aiStatusDot) {
         aiStatusDot.className = isFallback ? 'status-dot fallback' : 'status-dot green';
@@ -173,6 +174,28 @@ export function processAiCommand(userPrompt, options) {
           ? `<span class="source-badge fallback" title="${reasonTitle}">⚡ Fallback Engine</span>`
           : `<span class="source-badge nano">🤖 Gemini Nano</span>`;
         aiOutputText.innerHTML = `${badgeHtml} <strong>AI Result:</strong> ${escapeHtml(msg.explanation)}${isFallback && msg.fallbackReason ? `<br/><small style="color:var(--text-dim);font-size:10px;">⚠️ ${escapeHtml(msg.fallbackReason)}</small>` : ''}`;
+      }
+
+      if (msg.isVaultResult) {
+        if (onVaultAiResult) {
+          onVaultAiResult(msg);
+        }
+        if (msg.actionSummary) {
+          showToast(msg.actionSummary);
+        } else {
+          showToast(`Matched ${(msg.matchedItemIds || []).length} saved tab(s)`);
+        }
+        setTimeout(() => {
+          pipelineSteps.forEach(el => el && el.classList.add('completed'));
+        }, 300);
+        port.disconnect();
+        return;
+      }
+
+      if (msg.action === 'filter_stale' && onDiagnosticAction) {
+        onDiagnosticAction('stale');
+      } else if (msg.action === 'filter_heavy' && onDiagnosticAction) {
+        onDiagnosticAction('heavy');
       }
 
       if (msg.filterTerm && searchInput) {
@@ -227,8 +250,5 @@ export function processAiCommand(userPrompt, options) {
   port.onDisconnect.addListener(() => {
     stopStatusTicker();
     btnAiSend.disabled = false;
-    if (chrome.runtime.lastError) {
-      console.warn('AI Stream Port disconnected:', chrome.runtime.lastError.message);
-    }
   });
 }

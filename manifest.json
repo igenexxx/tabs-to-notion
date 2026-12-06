@@ -6,8 +6,16 @@
   "permissions": [
     "tabs",
     "tabGroups",
-    "storage"
+    "storage",
+    "unlimitedStorage",
+    "scripting"
   ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "omnibox": {
+    "keyword": "tt"
+  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {

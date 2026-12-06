@@ -40,16 +40,26 @@ export function showInlineConfirmationCard(data, elements) {
     }
   }
 
-  // Render Preview Tab List
+  // Render Preview Tab List (including Pinned, Active, and Tab Group badges)
   if (inlineTabsList) {
     inlineTabsList.innerHTML = '';
     for (const tab of data.targetTabs) {
       const item = document.createElement('div');
       item.className = 'close-tab-item';
       item.style.cursor = 'pointer';
+
+      const statusFlags = [];
+      if (tab.pinned) statusFlags.push('📌 Pinned');
+      if (tab.active) statusFlags.push('🟢 Active');
+      if (tab.group && tab.group.title) statusFlags.push(`🗂️ ${escapeHtml(tab.group.title)}`);
+
+      const flagsHtml = statusFlags.length > 0
+        ? ` <span style="color:var(--accent-purple);font-weight:600;">· ${statusFlags.join(' · ')}</span>`
+        : '';
+
       item.innerHTML = `
         <span class="close-tab-title" title="${escapeHtml(tab.title)}">${escapeHtml(tab.title)}</span>
-        <span class="close-tab-domain" title="${escapeHtml(tab.url)}">🌐 ${escapeHtml(tab.domain)}</span>
+        <span class="close-tab-domain" title="${escapeHtml(tab.url)}">🌐 ${escapeHtml(tab.domain)}${flagsHtml}</span>
       `;
       item.addEventListener('click', async () => {
         try {
@@ -103,8 +113,9 @@ export function initConfirmCardHandlers(elements, callbacks) {
         btnInlineConfirm.textContent = 'Closing...';
 
         try {
+          const closedCount = pendingCloseTabIds.length;
           await chrome.tabs.remove(pendingCloseTabIds);
-          showToast(`Closed ${pendingCloseTabIds.length} tab(s)!`);
+          showToast(`Closed ${closedCount} tab(s)!`);
           hideInlineConfirmationCard(aiConfirmCard);
           await clearActiveAiState();
           if (refreshUI) await refreshUI();
