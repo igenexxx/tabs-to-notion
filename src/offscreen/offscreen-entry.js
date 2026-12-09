@@ -8,26 +8,53 @@ import {
   AutoModelForSequenceClassification,
   AutoModelForCausalLM
 } from '@huggingface/transformers';
-import { ML_MODEL_CATALOG, SMART_CATEGORY_BY_LABEL_ID } from '../utils/ml-schema.js';
-import { formatFunctionGemmaPrompt, parseFunctionGemmaOutput } from '../background/functiongemma-parser.js';
+import { ML_MODEL_CATALOG } from '../utils/ml-schema.js';
 import {
   resolveModelSource,
   inspectModelCacheStatus,
   clearCachedModelEntries,
   createThrottledProgressReporter
 } from './model-cache-manager.js';
+import { configureOrtEnv, createOrtWasmInitializer } from './ort-wasm-loader.js';
+import {
+  classifyTabBatch,
+  rankVaultSimilarityBatch,
+  routePromptWithFunctionGemma
+} from './onnx-inference.js';
 
-env.backends.onnx.wasm.wasmPaths = chrome.runtime.getURL('vendor/ort/');
-env.backends.onnx.wasm.numThreads = 1;
-env.allowLocalModels = true;
-env.localModelPath = chrome.runtime.getURL('models/');
-env.allowRemoteModels = true;
+let envInitError = null;
+try {
+  configureOrtEnv(env, (rel) => chrome.runtime.getURL(rel));
+} catch (err) {
+  envInitError = err;
+}
+
+const ensureOrtWasmReady = createOrtWasmInitializer(env, {
+  getUrlFn: (rel) => chrome.runtime.getURL(rel)
+});
 
 let tabClassifierPromise = null;
 let tabClassifierLoaded = false;
 let functionGemmaPromise = null;
 let functionGemmaLoaded = false;
 let cachedHasWebGpu = null;
+let modelLoadChain = Promise.resolve();
+let inFlightDownloadPromise = null;
+
+const activeDownload = {
+  inProgress: false,
+  modelKey: null,
+  file: '',
+  progress: 0,
+  loadedMb: 0,
+  totalMb: 0
+};
+
+function runSerializedLoad(fn) {
+  const next = modelLoadChain.then(fn, fn);
+  modelLoadChain = next.catch(() => {});
+  return next;
+}
 
 async function probeWebGpu() {
   if (cachedHasWebGpu !== null) return cachedHasWebGpu;
@@ -42,38 +69,14 @@ async function probeWebGpu() {
   return false;
 }
 
-function softmax(arr) {
-  let maxVal = -Infinity;
-  for (let i = 0; i < arr.length; i++) {
-    if (arr[i] > maxVal) maxVal = arr[i];
-  }
-  const exps = new Array(arr.length);
-  let sum = 0;
-  for (let i = 0; i < arr.length; i++) {
-    const e = Math.exp(arr[i] - maxVal);
-    exps[i] = e;
-    sum += e;
-  }
-  for (let i = 0; i < arr.length; i++) {
-    exps[i] = sum > 0 ? exps[i] / sum : 0;
-  }
-  return exps;
-}
-
-function cosineSimilarity(vecA, vecB) {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < vecA.length; i++) {
-    dot += vecA[i] * vecB[i];
-    normA += vecA[i] * vecA[i];
-    normB += vecB[i] * vecB[i];
-  }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB);
-  return denom > 0 ? dot / denom : 0;
-}
-
 function broadcastDownloadProgress(payload) {
+  if (payload) {
+    activeDownload.modelKey = payload.modelKey ?? activeDownload.modelKey;
+    activeDownload.file = payload.file ?? activeDownload.file;
+    activeDownload.progress = Number(payload.progress ?? activeDownload.progress);
+    activeDownload.loadedMb = Number(payload.loadedMb ?? activeDownload.loadedMb);
+    activeDownload.totalMb = Number(payload.totalMb ?? activeDownload.totalMb);
+  }
   try {
     chrome.runtime.sendMessage({
       target: 'popup-ml-progress',
@@ -84,12 +87,14 @@ function broadcastDownloadProgress(payload) {
 }
 
 async function getTabClassifier({ forceRemote = false, progressCallback = null } = {}) {
+  if (envInitError) throw envInitError;
   if (forceRemote) {
     tabClassifierPromise = null;
     tabClassifierLoaded = false;
   }
   if (!tabClassifierPromise) {
-    tabClassifierPromise = (async () => {
+    tabClassifierPromise = runSerializedLoad(async () => {
+      await ensureOrtWasmReady(progressCallback ? (evt) => broadcastDownloadProgress(evt) : null);
       const cfg = ML_MODEL_CATALOG.tab_classifier;
       const src = await resolveModelSource(
         cfg,
@@ -97,7 +102,11 @@ async function getTabClassifier({ forceRemote = false, progressCallback = null }
         (rel) => chrome.runtime.getURL(rel),
         forceRemote
       );
-      const opts = { local_files_only: src.localOnly, ...(progressCallback ? { progress_callback: progressCallback } : {}) };
+      env.allowLocalModels = Boolean(src.localOnly);
+      const opts = {
+        local_files_only: src.localOnly,
+        ...(progressCallback ? { progress_callback: progressCallback } : {})
+      };
       const tokenizer = await AutoTokenizer.from_pretrained(src.modelId, opts);
       const model = await AutoModelForSequenceClassification.from_pretrained(src.modelId, {
         dtype: cfg.dtype,
@@ -106,7 +115,7 @@ async function getTabClassifier({ forceRemote = false, progressCallback = null }
       });
       tabClassifierLoaded = true;
       return { tokenizer, model, device: 'wasm', sourceLabel: src.sourceLabel };
-    })().catch((err) => {
+    }).catch((err) => {
       tabClassifierPromise = null;
       tabClassifierLoaded = false;
       throw err;
@@ -116,31 +125,49 @@ async function getTabClassifier({ forceRemote = false, progressCallback = null }
 }
 
 async function getFunctionGemma({ forceRemote = false, progressCallback = null } = {}) {
+  if (envInitError) throw envInitError;
   if (forceRemote) {
     functionGemmaPromise = null;
     functionGemmaLoaded = false;
   }
   if (!functionGemmaPromise) {
-    functionGemmaPromise = (async () => {
+    functionGemmaPromise = runSerializedLoad(async () => {
+      await ensureOrtWasmReady(progressCallback ? (evt) => broadcastDownloadProgress(evt) : null);
       const cfg = ML_MODEL_CATALOG.functiongemma;
       const hasWebGpu = await probeWebGpu();
-      const device = hasWebGpu ? 'webgpu' : 'wasm';
+      let device = hasWebGpu ? 'webgpu' : 'wasm';
       const src = await resolveModelSource(
         cfg,
         globalThis.fetch,
         (rel) => chrome.runtime.getURL(rel),
         forceRemote
       );
-      const opts = { local_files_only: src.localOnly, ...(progressCallback ? { progress_callback: progressCallback } : {}) };
+      env.allowLocalModels = Boolean(src.localOnly);
+      const opts = {
+        local_files_only: src.localOnly,
+        ...(progressCallback ? { progress_callback: progressCallback } : {})
+      };
       const tokenizer = await AutoTokenizer.from_pretrained(src.modelId, opts);
-      const model = await AutoModelForCausalLM.from_pretrained(src.modelId, {
-        dtype: cfg.dtype,
-        device,
-        ...opts
-      });
+      let model;
+      try {
+        model = await AutoModelForCausalLM.from_pretrained(src.modelId, {
+          dtype: cfg.dtype,
+          device,
+          ...opts
+        });
+      } catch (gpuErr) {
+        if (device !== 'webgpu') throw gpuErr;
+        cachedHasWebGpu = false;
+        device = 'wasm';
+        model = await AutoModelForCausalLM.from_pretrained(src.modelId, {
+          dtype: cfg.dtype,
+          device: 'wasm',
+          ...opts
+        });
+      }
       functionGemmaLoaded = true;
       return { tokenizer, model, device, sourceLabel: src.sourceLabel };
-    })().catch((err) => {
+    }).catch((err) => {
       functionGemmaPromise = null;
       functionGemmaLoaded = false;
       throw err;
@@ -161,102 +188,48 @@ async function collectAllModelsStatus() {
       fetchFn, getUrlFn, isLoaded: functionGemmaLoaded
     })
   ]);
-  return { hasWebGpu, device: hasWebGpu ? 'webgpu' : 'wasm', models: [tabStatus, fgStatus] };
+  return {
+    hasWebGpu,
+    device: hasWebGpu ? 'webgpu' : 'wasm',
+    models: [tabStatus, fgStatus],
+    activeDownload: { ...activeDownload }
+  };
 }
 
 async function downloadRequestedModels(modelKey = 'all', forceRemote = false) {
-  const keys = modelKey === 'all' ? ['tab_classifier', 'functiongemma'] : [modelKey];
-  for (const key of keys) {
-    const reporter = createThrottledProgressReporter(key, broadcastDownloadProgress, 120);
-    if (key === 'tab_classifier') {
-      await getTabClassifier({ forceRemote, progressCallback: reporter });
-      reporter({ status: 'ready', progress: 100, file: ML_MODEL_CATALOG.tab_classifier.requiredFile });
-    } else if (key === 'functiongemma') {
-      await getFunctionGemma({ forceRemote, progressCallback: reporter });
-      reporter({ status: 'ready', progress: 100, file: ML_MODEL_CATALOG.functiongemma.requiredFile });
+  if (inFlightDownloadPromise) {
+    return inFlightDownloadPromise;
+  }
+  activeDownload.inProgress = true;
+  activeDownload.modelKey = modelKey;
+  activeDownload.progress = 2;
+
+  inFlightDownloadPromise = (async () => {
+    try {
+      const keys = modelKey === 'all' ? ['tab_classifier', 'functiongemma'] : [modelKey];
+      for (const key of keys) {
+        const reporter = createThrottledProgressReporter(key, broadcastDownloadProgress, 120);
+        if (key === 'tab_classifier') {
+          await getTabClassifier({ forceRemote, progressCallback: reporter });
+          reporter({ status: 'ready', progress: 100, file: ML_MODEL_CATALOG.tab_classifier.requiredFile });
+        } else if (key === 'functiongemma') {
+          await getFunctionGemma({ forceRemote, progressCallback: reporter });
+          reporter({ status: 'ready', progress: 100, file: ML_MODEL_CATALOG.functiongemma.requiredFile });
+        }
+      }
+      return collectAllModelsStatus();
+    } finally {
+      activeDownload.inProgress = false;
+      activeDownload.modelKey = null;
+      activeDownload.file = '';
+      activeDownload.progress = 0;
+      activeDownload.loadedMb = 0;
+      activeDownload.totalMb = 0;
+      inFlightDownloadPromise = null;
     }
-  }
-  return collectAllModelsStatus();
-}
+  })();
 
-async function runTabClassification(items = []) {
-  if (!Array.isArray(items) || items.length === 0) return { results: [], device: 'wasm' };
-  const { tokenizer, model, device } = await getTabClassifier();
-  const texts = items.map((item) => String(item.text || 'unknown |  | Untitled'));
-  const inputs = tokenizer(texts, { padding: true, truncation: true, max_length: 64 });
-  const outputs = await model(inputs);
-
-  const logitsData = outputs.logits.data;
-  const numClasses = outputs.logits.dims[1] || 8;
-  const results = [];
-
-  for (let row = 0; row < items.length; row++) {
-    const start = row * numClasses;
-    const rowLogits = Array.from(logitsData.slice(start, start + numClasses));
-    const probs = softmax(rowLogits);
-    let bestIdx = 0;
-    for (let c = 1; c < probs.length; c++) {
-      if (probs[c] > probs[bestIdx]) bestIdx = c;
-    }
-    const cat = SMART_CATEGORY_BY_LABEL_ID[bestIdx] || SMART_CATEGORY_BY_LABEL_ID[7];
-    results.push({
-      id: items[row].id,
-      categoryId: cat.id,
-      confidence: Number(probs[bestIdx].toFixed(4)),
-      scores: probs.map((p) => Number(p.toFixed(4)))
-    });
-  }
-  return { results, device };
-}
-
-async function runVaultSimilarity(query, items = []) {
-  if (!query || !Array.isArray(items) || items.length === 0) {
-    return { rankings: [], device: 'wasm' };
-  }
-  const { tokenizer, model, device } = await getTabClassifier();
-  const texts = [String(query), ...items.map((item) => String(item.text || ''))];
-  const inputs = tokenizer(texts, { padding: true, truncation: true, max_length: 64 });
-  const outputs = await model(inputs);
-
-  const embTensor = outputs.sentence_embedding || outputs.attentions?.[0] || outputs.logits;
-  const dim = embTensor.dims[1];
-  const data = embTensor.data;
-  const queryVec = data.slice(0, dim);
-
-  const rankings = [];
-  for (let i = 0; i < items.length; i++) {
-    const itemVec = data.slice((i + 1) * dim, (i + 2) * dim);
-    rankings.push({ itemId: items[i].itemId, score: Number(cosineSimilarity(queryVec, itemVec).toFixed(4)) });
-  }
-  rankings.sort((a, b) => b.score - a.score);
-  return { rankings, device };
-}
-
-async function runFunctionGemmaCommand(prompt) {
-  const { tokenizer, model, device, sourceLabel } = await getFunctionGemma();
-  const formattedPrompt = formatFunctionGemmaPrompt(prompt);
-  const inputs = tokenizer(formattedPrompt, { add_special_tokens: false });
-  const inputLen = inputs.input_ids.dims[1];
-
-  const outputIds = await model.generate({
-    ...inputs,
-    max_new_tokens: 96,
-    do_sample: false
-  });
-  const generatedIds = Array.from(outputIds.data).slice(inputLen);
-  const rawText = tokenizer.decode(generatedIds, { skip_special_tokens: false });
-  const parsed = parseFunctionGemmaOutput(rawText);
-
-  if (!parsed.ok) {
-    return { ok: false, error: parsed.error, rawText, device, modelSource: sourceLabel };
-  }
-  return {
-    ok: true,
-    toolCall: { toolName: parsed.toolName, args: parsed.args },
-    rawText,
-    device,
-    modelSource: sourceLabel
-  };
+  return inFlightDownloadPromise;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -267,7 +240,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       switch (message.type) {
         case 'ML_PING': {
           const hasWebGpu = await probeWebGpu();
-          sendResponse({ ok: true, hasWebGpu, ready: true });
+          sendResponse({ ok: true, hasWebGpu, ready: true, initError: envInitError?.message || null });
           break;
         }
         case 'ML_GET_MODELS_STATUS': {
@@ -295,15 +268,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           break;
         }
         case 'ML_CLASSIFY_TABS': {
-          sendResponse({ ok: true, ...(await runTabClassification(message.items || [])) });
+          const rt = await getTabClassifier();
+          sendResponse({ ok: true, ...(await classifyTabBatch(rt, message.items || [])) });
           break;
         }
         case 'ML_VAULT_SIMILARITY': {
-          sendResponse({ ok: true, ...(await runVaultSimilarity(message.query, message.items || [])) });
+          const rt = await getTabClassifier();
+          sendResponse({ ok: true, ...(await rankVaultSimilarityBatch(rt, message.query, message.items || [])) });
           break;
         }
         case 'ML_ROUTE_COMMAND': {
-          sendResponse(await runFunctionGemmaCommand(message.prompt));
+          const rt = await getFunctionGemma();
+          sendResponse(await routePromptWithFunctionGemma(rt, message.prompt));
           break;
         }
         default:

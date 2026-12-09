@@ -1,0 +1,219 @@
+/* Material 3 Local Model Manager, Inline Confirmation & Smart Group Preview Cards */
+
+.ai-confirm-card,
+.smart-group-card {
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-confirm-card {
+  border-color: rgba(242, 184, 181, 0.45);
+}
+
+.smart-group-card {
+  border-color: rgba(168, 199, 250, 0.45);
+}
+
+.confirm-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.confirm-card-title,
+.smart-group-card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.confirm-card-title {
+  color: var(--md-sys-color-error);
+}
+
+.smart-group-card-title {
+  color: var(--md-sys-color-info);
+}
+
+.confirm-badge,
+.smart-group-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-full);
+}
+
+.confirm-badge {
+  color: var(--md-sys-color-warning);
+  background: var(--md-sys-color-warning-container);
+}
+
+.smart-group-badge {
+  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+}
+
+.confirm-summary-text {
+  font-size: 11px;
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.45;
+}
+
+.inline-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* M3 Local AI Model Manager Panel */
+.models-manager-panel {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.models-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.models-panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.model-device-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-info-container);
+  color: var(--md-sys-color-info);
+}
+
+.model-device-badge.webgpu {
+  color: var(--md-sys-color-success);
+  background: var(--md-sys-color-success-container);
+}
+
+.models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.model-loading-note {
+  font-size: 11px;
+  color: var(--md-sys-color-on-surface-variant);
+  padding: 2px 0;
+}
+
+.model-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-sm);
+  padding: 7px 9px;
+}
+
+.model-row-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.model-row-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.model-row-sub {
+  font-size: 10px;
+  color: var(--md-sys-color-outline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.model-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.model-state-pill {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--md-sys-shape-full);
+}
+
+.model-state-pill.loaded,
+.model-state-pill.local {
+  color: var(--md-sys-color-success);
+  background: var(--md-sys-color-success-container);
+}
+
+.model-state-pill.cached {
+  color: var(--md-sys-color-info);
+  background: var(--md-sys-color-info-container);
+}
+
+.model-state-pill.missing {
+  color: var(--md-sys-color-warning);
+  background: var(--md-sys-color-warning-container);
+}
+
+.models-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.models-progress-bar {
+  height: 4px;
+  background: var(--md-sys-color-surface-container-highest);
+  border-radius: var(--md-sys-shape-full);
+  overflow: hidden;
+}
+
+.models-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-full);
+  transition: width 0.2s ease;
+}
+
+.models-progress-text {
+  font-size: 10px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -96,7 +96,7 @@ export function evaluateResourceWeight(probeData = null, tab = {}) {
       domNodes: 0,
       iframeCount: 0,
       mediaPlaying: 0,
-      badge: '💤 Sleeping'
+      badge: 'Sleeping'
     };
   }
 
@@ -113,7 +113,7 @@ export function evaluateResourceWeight(probeData = null, tab = {}) {
         domNodes: null,
         iframeCount: 0,
         mediaPlaying: 1,
-        badge: '🔊 Audio'
+        badge: 'Audio'
       };
     }
     return {
@@ -140,7 +140,7 @@ export function evaluateResourceWeight(probeData = null, tab = {}) {
       domNodes: null,
       iframeCount: 0,
       mediaPlaying: 0,
-      badge: '⚠️ Busy / Hung'
+      badge: 'Busy / Hung'
     };
   }
 
@@ -187,8 +187,7 @@ export function evaluateResourceWeight(probeData = null, tab = {}) {
     metricParts.push(`${iframeCount} iframes`);
   }
 
-  const prefix = isHeavy ? '🔥 ' : (isModerate ? '⚡ ' : '');
-  const badge = metricParts.length > 0 ? `${prefix}${metricParts.join(' · ')}` : '';
+  const badge = metricParts.length > 0 ? metricParts.join(' · ') : '';
 
   return {
     level,

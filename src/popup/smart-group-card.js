@@ -1,8 +1,9 @@
 /**
- * Inline Smart Tab Groups Preview & Confirmation Card Controller
+ * Inline Smart Tab Groups Preview & Confirmation Card Controller (Material 3, Zero Emoji)
  */
 
 import { escapeHtml } from '../utils/date-utils.js';
+import { renderIcon } from './icons.js';
 import { clearActiveAiState } from './state-manager.js';
 
 let currentProposedGroups = [];
@@ -32,7 +33,8 @@ function createGroupPreviewBlock(group) {
       <input type="checkbox" class="smart-group-checkbox" data-cat-id="${escapeHtml(group.categoryId)}" checked />
       <span class="group-pill color-${escapeHtml(group.color || 'grey')}">
         <span class="group-dot"></span>
-        ${escapeHtml(group.icon || '')} ${escapeHtml(group.title)}
+        ${renderIcon(group.icon || 'folder', 'md-icon--xs')}
+        <span>${escapeHtml(group.title)}</span>
       </span>
     </span>
     <span class="domain-tab-count">${group.tabs.length} tab(s)</span>
@@ -46,7 +48,7 @@ function createGroupPreviewBlock(group) {
     row.style.cursor = 'pointer';
     row.innerHTML = `
       <span class="close-tab-title" title="${escapeHtml(tab.title)}">${escapeHtml(tab.title)}</span>
-      <span class="close-tab-domain" title="${escapeHtml(tab.url)}">🌐 ${escapeHtml(tab.domain)}</span>
+      <span class="close-tab-domain" title="${escapeHtml(tab.url)}">${renderIcon('globe', 'md-icon--xs')}<span>${escapeHtml(tab.domain)}</span></span>
     `;
     row.addEventListener('click', () => focusTabInBrowser(tab.id));
     tabsList.appendChild(row);

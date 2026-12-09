@@ -2,6 +2,8 @@
  * Local Storage AI State Persistence Manager
  */
 
+import { renderIcon } from './icons.js';
+
 export async function saveActiveAiState(payload) {
   try {
     await chrome.storage.local.set({
@@ -31,8 +33,8 @@ export function resolveEnginePresentation(stateOrMsg) {
   if (isFallback || source === 'fallback') {
     return {
       statusClass: 'status-dot fallback',
-      statusText: 'Fallback Engine Mode',
-      badgeHtml: '<span class="source-badge fallback">⚡ Fallback Engine</span>'
+      statusText: 'Fallback Mode',
+      badgeHtml: `<span class="source-badge fallback">${renderIcon('bolt', 'md-icon--xs')}<span>Fallback Engine</span></span>`
     };
   }
   if (source === 'functiongemma') {
@@ -40,20 +42,20 @@ export function resolveEnginePresentation(stateOrMsg) {
     return {
       statusClass: 'status-dot green',
       statusText: `FunctionGemma ${devLabel}`,
-      badgeHtml: `<span class="source-badge functiongemma">🧠 FunctionGemma ${devLabel}</span>`
+      badgeHtml: `<span class="source-badge functiongemma">${renderIcon('spark', 'md-icon--xs')}<span>FunctionGemma ${devLabel}</span></span>`
     };
   }
   if (source === 'onnx-embedder') {
     return {
       statusClass: 'status-dot green',
-      statusText: 'ONNX Semantic Active',
-      badgeHtml: '<span class="source-badge functiongemma">🧠 ONNX Semantic</span>'
+      statusText: 'ONNX Semantic',
+      badgeHtml: `<span class="source-badge functiongemma">${renderIcon('spark', 'md-icon--xs')}<span>ONNX Semantic</span></span>`
     };
   }
   return {
     statusClass: 'status-dot green',
-    statusText: 'Gemini Nano Active',
-    badgeHtml: '<span class="source-badge nano">🤖 Gemini Nano</span>'
+    statusText: 'Gemini Nano',
+    badgeHtml: `<span class="source-badge nano">${renderIcon('bot', 'md-icon--xs')}<span>Gemini Nano</span></span>`
   };
 }
 

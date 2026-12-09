@@ -1,0 +1,213 @@
+/* Material 3 Buttons, Pill Toggles & Assist Chips */
+
+.btn-icon {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  border-radius: var(--md-sys-shape-sm);
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--md-motion-standard), border-color var(--md-motion-standard), color var(--md-motion-standard);
+}
+
+.btn-icon:hover {
+  background: var(--md-sys-color-surface-container-highest);
+  border-color: var(--md-sys-color-outline);
+  color: var(--md-sys-color-on-surface);
+}
+
+.btn-icon--pill {
+  border-radius: var(--md-sys-shape-full);
+  height: 26px;
+  padding: 0 9px;
+}
+
+.guard-pill {
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: var(--md-sys-shape-full);
+  padding: 0 10px;
+  height: 28px;
+  color: var(--md-sys-color-outline);
+}
+
+.guard-pill.active {
+  color: var(--md-sys-color-success);
+  border-color: rgba(129, 201, 149, 0.45);
+  background: var(--md-sys-color-success-container);
+}
+
+.actions-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.actions-bar-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--md-sys-shape-full);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--md-motion-standard), box-shadow var(--md-motion-standard), opacity var(--md-motion-standard);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #DCCBFE;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.btn-accent {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: #585168;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-outline-variant);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: rgba(208, 188, 255, 0.08);
+  border-color: var(--md-sys-color-outline);
+}
+
+.btn-danger {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  border-color: rgba(242, 184, 181, 0.3);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #A52822;
+}
+
+.btn-mini-action {
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 10px;
+  font-weight: 600;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--md-sys-shape-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--md-motion-standard), border-color var(--md-motion-standard), color var(--md-motion-standard);
+}
+
+.btn-mini-action:hover:not(:disabled) {
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.btn-mini-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-mini-action.restore-btn {
+  color: var(--md-sys-color-success);
+  border-color: rgba(129, 201, 149, 0.35);
+  background: var(--md-sys-color-success-container);
+}
+
+.btn-mini-action.switch-btn {
+  color: var(--md-sys-color-info);
+  border-color: rgba(168, 199, 250, 0.35);
+  background: var(--md-sys-color-info-container);
+}
+
+.btn-mini-action.danger:hover:not(:disabled) {
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-error);
+  background: rgba(242, 184, 181, 0.12);
+}
+
+.text-btn {
+  background: none;
+  border: none;
+  color: var(--md-sys-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: var(--md-sys-shape-full);
+  transition: background var(--md-motion-standard);
+}
+
+.text-btn:hover {
+  background: rgba(208, 188, 255, 0.1);
+}
+
+/* M3 Assist Chips */
+.ai-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ai-chip {
+  background: var(--md-sys-color-surface-container-high);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--md-sys-shape-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--md-motion-standard), border-color var(--md-motion-standard), color var(--md-motion-standard);
+}
+
+.ai-chip:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-outline);
+}

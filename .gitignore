@@ -11,11 +11,10 @@ build/
 *.crx
 *.tar.gz
 
-# ML Workspaces, Build Outputs & Binary Model Weights (hosted on Hugging Face Hub)
+# ML Workspaces, Large WASM Binaries & Weights (runtime bundle & ORT .mjs loaders are tracked)
 ml/work/
 models/
-vendor/ort/
-offscreen/offscreen.bundle.js
+vendor/ort/*.wasm
 
 # Environment & Secrets
 .env

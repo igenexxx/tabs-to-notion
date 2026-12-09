@@ -1,0 +1,278 @@
+/* Material 3 Preview Domains List, Tab Rows, Chrome Tab Group Pills & Telemetry Badges */
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.preview-title-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-info);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-full);
+}
+
+.domains-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+@media (min-width: 520px) {
+  .domains-list {
+    max-height: calc(100vh - 430px);
+    min-height: 240px;
+  }
+}
+
+.domain-card {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color var(--md-motion-standard);
+}
+
+.domain-card:hover {
+  border-color: var(--md-sys-color-outline);
+}
+
+.domain-header {
+  padding: 9px 12px;
+  background: var(--md-sys-color-surface-container);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--md-motion-standard);
+}
+
+.domain-header:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.domain-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+  font-size: 12px;
+}
+
+.chevron-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.2s ease;
+  color: var(--md-sys-color-outline);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.domain-card.open .chevron-icon {
+  transform: rotate(90deg);
+  color: var(--md-sys-color-primary);
+}
+
+.domain-meta-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.domain-tab-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  background: var(--md-sys-color-surface-container-low);
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.tab-items-container {
+  display: none;
+  flex-direction: column;
+}
+
+.domain-card.open .tab-items-container {
+  display: flex;
+}
+
+.tab-item {
+  padding: 8px 12px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: background var(--md-motion-standard);
+}
+
+.tab-item:hover {
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.tab-item:hover .tab-title {
+  color: var(--md-sys-color-primary);
+}
+
+.tab-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 270px;
+}
+
+.tab-url {
+  font-size: 10px;
+  color: var(--md-sys-color-outline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-meta-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--md-sys-color-outline);
+  margin-top: 2px;
+}
+
+.tab-badges-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.tab-age-pill,
+.tab-stale-pill,
+.tab-resource-pill,
+.tab-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--md-sys-shape-full);
+  white-space: nowrap;
+}
+
+.tab-age-pill {
+  color: var(--md-sys-color-on-primary-container);
+  background: var(--md-sys-color-primary-container);
+}
+
+.tab-stale-pill {
+  color: var(--md-sys-color-warning);
+  background: var(--md-sys-color-warning-container);
+}
+
+.tab-resource-pill.heavy {
+  color: var(--md-sys-color-on-error-container);
+  background: var(--md-sys-color-error-container);
+}
+
+.tab-resource-pill.moderate {
+  color: var(--md-sys-color-warning);
+  background: var(--md-sys-color-warning-container);
+}
+
+.tab-resource-pill.discarded {
+  color: var(--md-sys-color-info);
+  background: var(--md-sys-color-info-container);
+}
+
+.tab-resource-pill.light {
+  color: var(--md-sys-color-on-surface-variant);
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.tab-open-pill {
+  color: var(--md-sys-color-success);
+  background: var(--md-sys-color-success-container);
+}
+
+.tab-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Chrome Tab Group Pill Colors */
+.group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--md-sys-shape-xs);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  background: rgba(230, 224, 233, 0.08);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.group-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.color-grey .group-dot { background-color: #938F99; }
+.color-blue .group-dot { background-color: #A8C7FA; }
+.color-red .group-dot { background-color: #F2B8B5; }
+.color-yellow .group-dot { background-color: #FDD663; }
+.color-green .group-dot { background-color: #81C995; }
+.color-pink .group-dot { background-color: #EFB8C8; }
+.color-purple .group-dot { background-color: #D0BCFF; }
+.color-cyan .group-dot { background-color: #78D9EC; }
+.color-orange .group-dot { background-color: #FCAD70; }
+
+.loading-state,
+.empty-state {
+  text-align: center;
+  padding: 24px;
+  color: var(--md-sys-color-outline);
+  font-size: 12px;
+}

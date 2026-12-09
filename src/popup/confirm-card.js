@@ -1,8 +1,9 @@
 /**
- * Inline Confirmation Card Controller for Tab Closures
+ * Inline Confirmation Card Controller for Tab Closures (Material 3, Zero Emoji)
  */
 
 import { escapeHtml } from '../utils/date-utils.js';
+import { renderIcon } from './icons.js';
 import { clearActiveAiState } from './state-manager.js';
 
 let pendingCloseTabIds = [];
@@ -29,7 +30,6 @@ export function showInlineConfirmationCard(data, elements) {
     confirmCardSummary.textContent = data.explanation || `Found ${data.targetTabs.length} tab(s) to close. Review list below:`;
   }
 
-  // Render Domain Analytics Breakdown
   if (inlineDomainBreakdown) {
     inlineDomainBreakdown.innerHTML = '';
     for (const [dom, count] of Object.entries(data.domainBreakdown || {})) {
@@ -40,7 +40,6 @@ export function showInlineConfirmationCard(data, elements) {
     }
   }
 
-  // Render Preview Tab List (including Pinned, Active, and Tab Group badges)
   if (inlineTabsList) {
     inlineTabsList.innerHTML = '';
     for (const tab of data.targetTabs) {
@@ -49,17 +48,17 @@ export function showInlineConfirmationCard(data, elements) {
       item.style.cursor = 'pointer';
 
       const statusFlags = [];
-      if (tab.pinned) statusFlags.push('📌 Pinned');
-      if (tab.active) statusFlags.push('🟢 Active');
-      if (tab.group && tab.group.title) statusFlags.push(`🗂️ ${escapeHtml(tab.group.title)}`);
+      if (tab.pinned) statusFlags.push('Pinned');
+      if (tab.active) statusFlags.push('Active');
+      if (tab.group && tab.group.title) statusFlags.push(escapeHtml(tab.group.title));
 
       const flagsHtml = statusFlags.length > 0
-        ? ` <span style="color:var(--accent-purple);font-weight:600;">· ${statusFlags.join(' · ')}</span>`
+        ? ` <span style="color:var(--md-sys-color-primary);font-weight:600;">· ${statusFlags.join(' · ')}</span>`
         : '';
 
       item.innerHTML = `
         <span class="close-tab-title" title="${escapeHtml(tab.title)}">${escapeHtml(tab.title)}</span>
-        <span class="close-tab-domain" title="${escapeHtml(tab.url)}">🌐 ${escapeHtml(tab.domain)}${flagsHtml}</span>
+        <span class="close-tab-domain" title="${escapeHtml(tab.url)}">${renderIcon('globe', 'md-icon--xs')}<span>${escapeHtml(tab.domain)}${flagsHtml}</span></span>
       `;
       item.addEventListener('click', async () => {
         try {

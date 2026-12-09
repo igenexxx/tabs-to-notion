@@ -35,7 +35,7 @@ test('evaluateResourceWeight classifies discarded, heavy, moderate, and hung tab
   const sleeping = evaluateResourceWeight({ jsHeapMb: 200 }, { id: 1, discarded: true });
   assert.equal(sleeping.level, 'discarded');
   assert.equal(sleeping.isHeavy, false);
-  assert.equal(sleeping.badge, '💤 Sleeping');
+  assert.equal(sleeping.badge, 'Sleeping');
 
   const heavyHeap = evaluateResourceWeight({ jsHeapMb: 145, domNodes: 2500 }, { id: 2, active: false });
   assert.equal(heavyHeap.isHeavy, true);

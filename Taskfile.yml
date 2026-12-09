@@ -42,9 +42,9 @@ tasks:
       - npm test
 
   clean:
-    desc: Remove generated ML build artifacts (keeps models/)
+    desc: Remove downloaded ONNX Runtime WASM binaries and ML scratch files (keeps tracked runtime JS and models/)
     cmds:
-      - rm -rf offscreen/offscreen.bundle.js vendor/ort ml/work
+      - rm -rf vendor/ort/*.wasm ml/work
 
   clean:models:
     desc: Remove locally downloaded ONNX model weights in models/

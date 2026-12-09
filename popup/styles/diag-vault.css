@@ -1,0 +1,215 @@
+/* Material 3 Diagnostics Bar, Vault Toolbar & Inline Closure Analytics Lists */
+
+.diag-action-bar {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid rgba(253, 214, 99, 0.4);
+  border-radius: var(--md-sys-shape-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.diag-bar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.diag-filter-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--md-sys-color-warning);
+}
+
+.diag-threshold-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.diag-mini-label {
+  font-size: 10px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.select-mini {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
+.diag-clear-btn {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 10px;
+}
+
+.diag-bar-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+/* Vault Toolbar */
+.vault-snap-select {
+  flex: 1;
+  max-width: 270px;
+  text-overflow: ellipsis;
+}
+
+.control-row-compact {
+  gap: 6px;
+}
+
+.control-row-compact .select-input {
+  flex: 1;
+  font-size: 11px;
+  padding: 5px 6px;
+}
+
+.vault-actions-bar {
+  display: flex;
+  gap: 6px;
+}
+
+.vault-actions-bar #btn-vault-restore-all {
+  flex: 2;
+}
+
+.vault-actions-bar #btn-vault-import,
+.vault-actions-bar #btn-vault-clear-ai {
+  flex: 1;
+}
+
+/* Close Analytics & Smart Group Preview Lists */
+.analytics-header {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+
+.close-analytics-card {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-md);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.domain-breakdown-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 60px;
+  overflow-y: auto;
+}
+
+.domain-chip {
+  background: var(--md-sys-color-warning-container);
+  border: 1px solid rgba(253, 214, 99, 0.35);
+  color: var(--md-sys-color-warning);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-full);
+}
+
+.close-tabs-preview-container,
+.confirm-analytics-section,
+.confirm-preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.close-tabs-list {
+  background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-sm);
+  max-height: 112px;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.close-tab-item {
+  padding: 6px 8px;
+  background: var(--md-sys-color-surface-container);
+  border-radius: var(--md-sys-shape-xs);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.close-tab-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.close-tab-domain {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.smart-groups-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.smart-group-block {
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-sm);
+  overflow: hidden;
+}
+
+.smart-group-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+.smart-group-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smart-group-checkbox {
+  accent-color: var(--md-sys-color-primary);
+  cursor: pointer;
+}
+
+.smart-group-tabs {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  max-height: 110px;
+  overflow-y: auto;
+}

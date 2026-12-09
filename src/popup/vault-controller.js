@@ -4,6 +4,7 @@
 
 import { formatDate, escapeHtml } from '../utils/date-utils.js';
 import { normalizeTabUrl } from '../utils/tab-dedupe.js';
+import { renderIcon } from './icons.js';
 import {
   getAllSavedItems,
   deleteSnapshot,
@@ -112,9 +113,9 @@ export function createVaultController(elements, callbacks) {
     const existingOpenTab = normUrl ? openTabByNormUrl.get(normUrl) : null;
     const wasRestored = state.restoredSessionIds.has(item.itemId);
 
-    const pinIcon = item.pinned ? '📌 ' : '';
+    const pinIcon = item.pinned ? `<span title="Pinned" style="color:var(--md-sys-color-primary);display:inline-flex;">${renderIcon('pin', 'md-icon--xs')}</span>` : '';
     const openPillHtml = existingOpenTab
-      ? `<span class="tab-open-pill" title="Already open in Chrome right now">🟢 Open</span>`
+      ? `<span class="tab-open-pill" title="Already open in Chrome right now"><span class="status-dot green"></span><span>Open</span></span>`
       : '';
 
     const groupPillHtml = showGroupBadge && item.group ? `
@@ -125,19 +126,19 @@ export function createVaultController(elements, callbacks) {
     ` : '';
 
     const domainBadgeHtml = showDomainBadge ? `
-      <span class="badge" style="font-size:9px;">🌐 ${escapeHtml(item.domain)}</span>
+      <span class="badge" style="font-size:9px;">${renderIcon('globe', 'md-icon--xs')}<span>${escapeHtml(item.domain)}</span></span>
     ` : '';
 
     const savedFormatted = formatDate(item.savedAt);
     const createdFormatted = formatDate(item.createdAt);
 
     const primaryBtnHtml = existingOpenTab
-      ? `<button class="btn-mini-action switch-btn" data-act="switch" title="Already open! Click to switch (Alt+Click to open another copy)">↪ Switch</button>`
-      : `<button class="btn-mini-action restore-btn" data-act="restore" title="Click to restore in background (keeps group) · Shift+Click to focus">${wasRestored ? '✓ Restored' : '↗ Restore'}</button>`;
+      ? `<button class="btn-mini-action switch-btn" data-act="switch" title="Already open! Click to switch (Alt+Click to open another copy)">${renderIcon('switch_tab', 'md-icon--xs')}<span>Switch</span></button>`
+      : `<button class="btn-mini-action restore-btn" data-act="restore" title="Click to restore in background (keeps group) · Shift+Click to focus">${renderIcon(wasRestored ? 'check' : 'open_ext', 'md-icon--xs')}<span>${wasRestored ? 'Restored' : 'Restore'}</span></button>`;
 
     row.innerHTML = `
       <div class="tab-title-line">
-        <span class="tab-title" title="${escapeHtml(item.title)}">${pinIcon}${escapeHtml(item.title)}</span>
+        <span class="tab-title" title="${escapeHtml(item.title)}">${pinIcon}<span>${escapeHtml(item.title)}</span></span>
         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
           ${openPillHtml}
           ${domainBadgeHtml}
@@ -146,10 +147,10 @@ export function createVaultController(elements, callbacks) {
       </div>
       <div class="tab-url" title="${escapeHtml(item.url)}">${escapeHtml(item.url)}</div>
       <div class="tab-meta-line">
-        <span title="Created: ${escapeHtml(createdFormatted)}">💾 Saved: ${escapeHtml(savedFormatted)}</span>
+        <span style="display:inline-flex;align-items:center;gap:4px;" title="Created: ${escapeHtml(createdFormatted)}">${renderIcon('vault', 'md-icon--xs')}<span>Saved: ${escapeHtml(savedFormatted)}</span></span>
         <div class="tab-row-actions">
           ${primaryBtnHtml}
-          <button class="btn-mini-action danger" data-act="delete" title="Remove from saved snapshot">✕</button>
+          <button class="btn-mini-action danger" data-act="delete" title="Remove from saved snapshot">${renderIcon('close', 'md-icon--xs')}</button>
         </div>
       </div>
     `;
@@ -293,16 +294,16 @@ export function createVaultController(elements, callbacks) {
 
     const isFiltered = state.aiMatchedIds !== null || Boolean(q) || state.dateFilter !== 'all';
     if (btnVaultRestoreAll) {
-      btnVaultRestoreAll.textContent = isFiltered
-        ? `✨ Restore Matched (${filtered.length})`
-        : `🔄 Restore All (${filtered.length})`;
+      btnVaultRestoreAll.innerHTML = isFiltered
+        ? `${renderIcon('spark')}<span>Restore Matched (${filtered.length})</span>`
+        : `${renderIcon('refresh')}<span>Restore All (${filtered.length})</span>`;
       btnVaultRestoreAll.disabled = filtered.length === 0;
     }
     if (btnVaultClearAi) {
       btnVaultClearAi.classList.toggle('hidden', state.aiMatchedIds === null);
     }
 
-    // Build lookup of currently open Chrome tabs to show '🟢 Open / ↪ Switch'
+    // Build lookup of currently open Chrome tabs to show open/switch badge
     const openTabs = getOpenTabs ? await getOpenTabs() : [];
     const openTabByNormUrl = new Map();
     for (const t of openTabs) {
@@ -320,7 +321,7 @@ export function createVaultController(elements, callbacks) {
     if (filtered.length === 0) {
       domainCountBadge.textContent = '0 saved tabs';
       domainsListEl.innerHTML = state.snapshots.length === 0
-        ? '<div class="empty-state">Chrome Storage Vault is empty.<br/>Switch to <strong>Open Tabs</strong> and click <strong>💾 Save Vault</strong>!</div>'
+        ? '<div class="empty-state">Chrome Storage Vault is empty.<br/>Switch to <strong>Open Tabs</strong> and click <strong>Save Vault</strong>!</div>'
         : '<div class="empty-state">No saved tabs match current search/date filter.</div>';
       return;
     }
@@ -363,7 +364,7 @@ export function createVaultController(elements, callbacks) {
             ${collapsedNote}
           </div>
           <div class="domain-meta-badge">
-            <button class="btn-mini-action restore-btn" data-act="restore-group" title="Restore entire '${escapeHtml(group.title)}' group">🔄 Restore Group</button>
+            <button class="btn-mini-action restore-btn" data-act="restore-group" title="Restore entire '${escapeHtml(group.title)}' group">${renderIcon('refresh', 'md-icon--xs')}<span>Restore Group</span></button>
             <span class="domain-tab-count">${items.length}</span>
           </div>
         `;
@@ -395,7 +396,7 @@ export function createVaultController(elements, callbacks) {
             <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
-            <span>📄 Ungrouped Saved Tabs</span>
+            ${renderIcon('tab', 'md-icon--xs')}<span>Ungrouped Saved Tabs</span>
           </div>
           <div class="domain-meta-badge">
             <span class="domain-tab-count">${ungrouped.length}</span>
@@ -436,7 +437,7 @@ export function createVaultController(elements, callbacks) {
           <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
-          <span>🌐 ${escapeHtml(domain)}</span>
+          ${renderIcon('globe', 'md-icon--xs')}<span>${escapeHtml(domain)}</span>
         </div>
         <div class="domain-meta-badge">
           <span class="domain-tab-count">${items.length} ${items.length === 1 ? 'tab' : 'tabs'}</span>

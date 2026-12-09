@@ -151,7 +151,7 @@ export async function applySmartTabGroups(selectedGroups = [], liveTabs = null) 
       }
       if (groupId != null && chrome.tabGroups?.update) {
         await chrome.tabGroups.update(groupId, {
-          title: `${group.icon ? `${group.icon} ` : ''}${group.title}`,
+          title: group.title,
           color: group.color || 'grey',
           collapsed: false
         });

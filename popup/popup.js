@@ -2,6 +2,7 @@
  * Popup Script Orchestrator / Entry Point
  */
 
+import { renderIcon } from '../src/popup/icons.js';
 import { computeTabAge, escapeHtml } from '../src/utils/date-utils.js';
 import { evaluateStaleStatus, evaluateResourceWeight } from '../src/utils/tab-diagnostics.js';
 import {
@@ -30,6 +31,7 @@ import { createVaultController } from '../src/popup/vault-controller.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const btnDupGuardToggle = document.getElementById('btn-dup-guard-toggle');
+  const dupGuardLabel = document.getElementById('dup-guard-label');
   const btnPopoutWindow = document.getElementById('btn-popout-window');
   const tabModeOpen = document.getElementById('tab-mode-open');
   const tabModeVault = document.getElementById('tab-mode-vault');
@@ -170,7 +172,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!btnDupGuardToggle) return;
     const enabled = await isDuplicateGuardEnabled();
     btnDupGuardToggle.classList.toggle('active', enabled);
-    btnDupGuardToggle.textContent = enabled ? '🛡️ Guard: ON' : '🛡️ Guard: OFF';
+    if (dupGuardLabel) {
+      dupGuardLabel.textContent = enabled ? 'Guard: ON' : 'Guard: OFF';
+    }
   }
   syncDupGuardButton();
 
@@ -240,7 +244,9 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       diagActionBar?.classList.remove('hidden');
       if (diagFilterLabel) {
-        diagFilterLabel.textContent = diagFilter === 'stale' ? '🕸️ Stale (Inactive) Tabs' : '🔥 Heavy Resource Tabs';
+        const iconName = diagFilter === 'stale' ? 'schedule' : 'memory';
+        const titleText = diagFilter === 'stale' ? 'Stale (Inactive) Tabs' : 'Heavy Resource Tabs';
+        diagFilterLabel.innerHTML = `${renderIcon(iconName, 'md-icon--xs')}<span>${titleText}</span>`;
       }
       if (staleThresholdWrap) {
         staleThresholdWrap.classList.toggle('hidden', diagFilter !== 'stale');
@@ -274,7 +280,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tabIds: [tab.id]
           });
           if (res && res.discardedCount > 0) {
-            showToast(`💤 Unloaded "${tab.title.slice(0, 22)}" from RAM!`);
+            showToast(`Unloaded "${tab.title.slice(0, 22)}" from RAM!`);
             await refresh();
           } else {
             showToast('Cannot discard active or audio-playing tab.');
@@ -324,8 +330,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (labelTotalTabs) labelTotalTabs.textContent = isVault ? 'Saved' : 'Tabs';
     if (labelTotalDomains) labelTotalDomains.textContent = 'Domains';
-    if (labelTotalStale) labelTotalStale.textContent = isVault ? 'Groups' : '🕸️ Stale';
-    if (labelTotalHeavy) labelTotalHeavy.textContent = isVault ? 'Snapshots' : '🔥 Heavy';
+    if (labelTotalStale) labelTotalStale.textContent = isVault ? 'Groups' : 'Stale';
+    if (labelTotalHeavy) labelTotalHeavy.textContent = isVault ? 'Snapshots' : 'Heavy';
 
     if (aiSectionTitle) {
       aiSectionTitle.textContent = isVault ? 'AI Vault Semantic Search' : 'AI Tab Manager';
@@ -435,7 +441,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const res = await chrome.runtime.sendMessage({ action: 'DISCARD_TABS', tabIds: ids });
     const mbInfo = res?.freedMb > 0 ? ` (~${res.freedMb} MB freed)` : '';
-    showToast(`💤 Discarded ${res?.discardedCount || 0} tab(s)${mbInfo}!`);
+    showToast(`Discarded ${res?.discardedCount || 0} tab(s)${mbInfo}!`);
     await refresh();
   });
 
@@ -453,7 +459,7 @@ document.addEventListener('DOMContentLoaded', () => {
       snapshotName: `${label} Archive · ${datePart}`
     });
     if (res && res.ok) {
-      showToast(`💾 Archived & closed ${res.archivedCount} tab(s) (with groups)!`);
+      showToast(`Archived & closed ${res.archivedCount} tab(s) (with groups)!`);
       diagFilter = 'all';
       await refresh();
     } else {
@@ -640,7 +646,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     await vaultController.updateBadgeCountOnly();
     const grpInfo = snap.totalGroups > 0 ? ` & ${snap.totalGroups} group(s)` : '';
-    showToast(`💾 Saved ${snap.totalTabs} tabs${grpInfo} to Chrome Storage!`);
+    showToast(`Saved ${snap.totalTabs} tabs${grpInfo} to Chrome Storage!`);
   });
 
   // Download JSON

@@ -65,9 +65,9 @@ function renderDuplicateTabBannerInPage(payload) {
   const shadow = host.attachShadow({ mode: 'open' });
 
   const badges = [];
-  if (payload.pinned) badges.push('📌 Pinned');
-  if (payload.groupTitle) badges.push(`🗂️ ${payload.groupTitle}`);
-  if (payload.otherWindow) badges.push('🪟 Другое окно');
+  if (payload.pinned) badges.push('Pinned');
+  if (payload.groupTitle) badges.push(payload.groupTitle);
+  if (payload.otherWindow) badges.push('Other window');
 
   const safeTitle = String(payload.title || payload.url || 'Existing Tab')
     .replace(/&/g, '&amp;')
@@ -81,17 +81,17 @@ function renderDuplicateTabBannerInPage(payload) {
   shadow.innerHTML = `
     <style>
       .card {
-        width: 340px;
-        background: #1e1e2e;
-        color: #cdd6f4;
-        border: 1px solid rgba(203, 166, 247, 0.55);
-        border-radius: 12px;
-        padding: 12px 14px;
-        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        width: 348px;
+        background: #211F26;
+        color: #E6E0E9;
+        border: 1px solid #49454F;
+        border-radius: 16px;
+        padding: 14px 16px;
+        font-family: 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
         font-size: 12px;
-        line-height: 1.4;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-        animation: slideIn 0.2s ease-out;
+        line-height: 1.45;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        animation: slideIn 0.2s cubic-bezier(0.2, 0, 0, 1);
       }
       @keyframes slideIn {
         from { opacity: 0; transform: translateY(-8px); }
@@ -101,22 +101,28 @@ function renderDuplicateTabBannerInPage(payload) {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-weight: 700;
-        color: #cba6f7;
-        margin-bottom: 4px;
+        font-weight: 600;
+        color: #D0BCFF;
+        margin-bottom: 6px;
+      }
+      .hdr-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
       }
       .close-x {
         background: none;
         border: none;
-        color: #6c7086;
-        font-size: 15px;
+        color: #938F99;
+        font-size: 16px;
         cursor: pointer;
-        padding: 0 2px;
+        padding: 2px 6px;
+        border-radius: 9999px;
       }
-      .close-x:hover { color: #cdd6f4; }
+      .close-x:hover { color: #E6E0E9; background: rgba(230, 224, 233, 0.08); }
       .tab-name {
-        font-weight: 600;
-        color: #cdd6f4;
+        font-weight: 500;
+        color: #E6E0E9;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -124,46 +130,51 @@ function renderDuplicateTabBannerInPage(payload) {
       }
       .meta {
         font-size: 11px;
-        color: #a6adc8;
-        margin-bottom: 10px;
+        color: #CAC4D0;
+        margin-bottom: 12px;
       }
       .actions {
         display: flex;
-        gap: 6px;
+        gap: 8px;
         flex-wrap: wrap;
       }
       button.act {
-        border-radius: 7px;
-        padding: 5px 9px;
+        border-radius: 9999px;
+        padding: 7px 12px;
         font-size: 11px;
         font-weight: 600;
         cursor: pointer;
         border: 1px solid transparent;
       }
       .btn-primary {
-        background: linear-gradient(135deg, #cba6f7, #89b4fa);
-        color: #11111b;
+        background: #D0BCFF;
+        color: #381E72;
         flex: 1;
       }
       .btn-secondary {
-        background: #181825;
-        color: #cdd6f4;
-        border-color: #313244;
+        background: transparent;
+        color: #D0BCFF;
+        border-color: #49454F;
       }
       .btn-secondary:hover {
-        border-color: #89b4fa;
+        background: rgba(208, 188, 255, 0.08);
       }
     </style>
     <div class="card">
       <div class="hdr">
-        <span>🔁 Эта вкладка уже открыта</span>
-        <button class="close-x" id="dup-dismiss" title="Оставить обе вкладки">&times;</button>
+        <span class="hdr-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/>
+          </svg>
+          <span>This tab is already open</span>
+        </span>
+        <button class="close-x" id="dup-dismiss" title="Keep both tabs">&times;</button>
       </div>
       <div class="tab-name" title="${safeTitle}">${safeTitle}</div>
-      ${safeBadges ? `<div class="meta">${safeBadges}</div>` : '<div class="meta">Найдена открытая копия этого URL</div>'}
+      ${safeBadges ? `<div class="meta">${safeBadges}</div>` : '<div class="meta">Found an active copy of this URL</div>'}
       <div class="actions">
-        <button class="act btn-primary" id="dup-switch-close">Переключиться и закрыть дубль</button>
-        <button class="act btn-secondary" id="dup-switch-only">Переключиться</button>
+        <button class="act btn-primary" id="dup-switch-close">Switch &amp; close duplicate</button>
+        <button class="act btn-secondary" id="dup-switch-only">Switch</button>
       </div>
     </div>
   `;
@@ -298,7 +309,7 @@ export function initOmniboxTabSearch() {
 
   try {
     chrome.omnibox.setDefaultSuggestion({
-      description: '🔍 Перейти к открытой или сохранённой вкладке: <match>%s</match>'
+      description: 'Jump to open or vaulted tab: <match>%s</match>'
     });
   } catch {}
 
@@ -328,7 +339,7 @@ export function initOmniboxTabSearch() {
           const grpTag = grpTitle ? ` [${escapeOmniboxXml(grpTitle)}]` : '';
           suggestions.push({
             content: `open:${t.id}:${t.windowId}`,
-            description: `🟢 Открыта${grpTag}: <match>${escapeOmniboxXml((t.title || 'Untitled').slice(0, 55))}</match> <dim>— ${escapeOmniboxXml(t.url.slice(0, 60))}</dim>`
+            description: `Open${grpTag}: <match>${escapeOmniboxXml((t.title || 'Untitled').slice(0, 55))}</match> <dim>- ${escapeOmniboxXml(t.url.slice(0, 60))}</dim>`
           });
           if (suggestions.length >= 5) break;
         }
@@ -344,7 +355,7 @@ export function initOmniboxTabSearch() {
             const grpTag = grpTitle ? ` [${escapeOmniboxXml(grpTitle)}]` : '';
             suggestions.push({
               content: `vault:${item.snapshotId}::${item.itemId}`,
-              description: `🗄️ Storage${grpTag}: <match>${escapeOmniboxXml((item.title || 'Untitled').slice(0, 55))}</match> <dim>— ${escapeOmniboxXml(item.domain || '')}</dim>`
+              description: `Vault${grpTag}: <match>${escapeOmniboxXml((item.title || 'Untitled').slice(0, 55))}</match> <dim>- ${escapeOmniboxXml(item.domain || '')}</dim>`
             });
             if (suggestions.length >= 7) break;
           }

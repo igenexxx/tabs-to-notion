@@ -6,6 +6,11 @@ import { formatTabClassifierInput } from '../utils/ml-schema.js';
 
 const OFFSCREEN_URL = 'offscreen/offscreen.html';
 let creatingOffscreenPromise = null;
+let offscreenReady = false;
+
+export function resetOffscreenReadyState() {
+  offscreenReady = false;
+}
 
 export async function ensureOffscreenDocument() {
   if (typeof chrome === 'undefined' || !chrome.offscreen) {
@@ -20,6 +25,7 @@ export async function ensureOffscreenDocument() {
     if (contexts.length > 0) return;
   }
 
+  offscreenReady = false;
   if (creatingOffscreenPromise) {
     await creatingOffscreenPromise;
     return;
@@ -30,7 +36,6 @@ export async function ensureOffscreenDocument() {
     reasons: ['WORKERS'],
     justification: 'Run local WebGPU FunctionGemma and ONNX tab topic classification'
   }).catch((err) => {
-    // Ignore duplicate offscreen error if another caller created it concurrently
     if (!String(err?.message || '').includes('Only a single offscreen')) {
       throw err;
     }
@@ -41,26 +46,95 @@ export async function ensureOffscreenDocument() {
   await creatingOffscreenPromise;
 }
 
+/**
+ * Polls ML_PING until the offscreen module script finishes booting and registers listeners.
+ */
+export async function waitForOffscreenReady({
+  sendMessageFn = (msg) => chrome.runtime.sendMessage(msg),
+  maxWaitMs = 6000,
+  intervalMs = 80
+} = {}) {
+  const deadline = Date.now() + maxWaitMs;
+  let lastErr = null;
+
+  while (Date.now() < deadline) {
+    try {
+      const res = await sendMessageFn({ target: 'offscreen-ml', type: 'ML_PING' });
+      if (res && res.ok && res.ready) {
+        offscreenReady = true;
+        return res;
+      }
+      lastErr = res?.error || 'Offscreen ML listener returned empty response';
+    } catch (err) {
+      lastErr = err?.message || String(err);
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+
+  offscreenReady = false;
+  throw new Error(
+    `Offscreen ML runtime failed to initialize (${lastErr || 'timeout'}). Reload extension in chrome://extensions.`
+  );
+}
+
+/**
+ * Keeps the MV3 Service Worker awake during long model downloads or WebGPU compilation.
+ */
+export async function withSwKeepAlive(taskFn, intervalMs = 20000) {
+  const timer = setInterval(() => {
+    try {
+      chrome.runtime?.getPlatformInfo?.(() => {});
+    } catch {}
+  }, intervalMs);
+
+  try {
+    return await taskFn();
+  } finally {
+    clearInterval(timer);
+  }
+}
+
 async function sendOffscreenMlMessage(payload, timeoutMs = 45000) {
   await ensureOffscreenDocument();
-  return Promise.race([
-    chrome.runtime.sendMessage({ target: 'offscreen-ml', ...payload }),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Offscreen ML timeout after ${timeoutMs}ms`)), timeoutMs)
-    )
-  ]);
+  if (!offscreenReady && payload.type !== 'ML_PING') {
+    await waitForOffscreenReady();
+  }
+
+  const sendOnce = () =>
+    Promise.race([
+      chrome.runtime.sendMessage({ target: 'offscreen-ml', ...payload }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`Offscreen ML timeout after ${timeoutMs}ms`)), timeoutMs)
+      )
+    ]);
+
+  let res = await sendOnce();
+  if (res === undefined && payload.type !== 'ML_PING') {
+    offscreenReady = false;
+    await waitForOffscreenReady();
+    res = await sendOnce();
+  }
+  if (res === undefined) {
+    offscreenReady = false;
+    throw new Error('Offscreen ML runtime returned no response.');
+  }
+  return res;
 }
 
 export async function pingOffscreenMl() {
   try {
-    return await sendOffscreenMlMessage({ type: 'ML_PING' }, 5000);
+    const res = await sendOffscreenMlMessage({ type: 'ML_PING' }, 5000);
+    if (res?.ok && res?.ready) offscreenReady = true;
+    return res;
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };
   }
 }
 
 export async function routeCommandWithFunctionGemma(prompt) {
-  return sendOffscreenMlMessage({ type: 'ML_ROUTE_COMMAND', prompt }, 45000);
+  return withSwKeepAlive(() =>
+    sendOffscreenMlMessage({ type: 'ML_ROUTE_COMMAND', prompt }, 45000)
+  );
 }
 
 export async function classifyTabsWithOnnx(tabs = []) {
@@ -84,9 +158,8 @@ export async function getModelsStatus() {
 }
 
 export async function downloadMlModels(modelKey = 'all', forceRemote = false) {
-  return sendOffscreenMlMessage(
-    { type: 'ML_DOWNLOAD_MODEL', modelKey, forceRemote },
-    600000
+  return withSwKeepAlive(() =>
+    sendOffscreenMlMessage({ type: 'ML_DOWNLOAD_MODEL', modelKey, forceRemote }, 600000)
   );
 }
 

@@ -42,14 +42,14 @@ export const ML_MODEL_CATALOG = Object.freeze({
 });
 
 export const SMART_TAB_CATEGORIES = [
-  { id: 'dev_code', labelId: 0, title: 'Dev & Code', color: 'blue', icon: '💻' },
-  { id: 'ai_research', labelId: 1, title: 'AI & Research', color: 'purple', icon: '🤖' },
-  { id: 'work_comms', labelId: 2, title: 'Mail & Workspace', color: 'cyan', icon: '📧' },
-  { id: 'shopping', labelId: 3, title: 'Shopping & Deals', color: 'orange', icon: '🛒' },
-  { id: 'media_social', labelId: 4, title: 'Media & Social', color: 'red', icon: '🎬' },
-  { id: 'finance', labelId: 5, title: 'Finance & Banking', color: 'green', icon: '💰' },
-  { id: 'hardware_3d', labelId: 6, title: '3D & Hardware', color: 'yellow', icon: '🖨️' },
-  { id: 'news_reading', labelId: 7, title: 'News & Articles', color: 'grey', icon: '📰' }
+  { id: 'dev_code', labelId: 0, title: 'Dev & Code', color: 'blue', icon: 'code' },
+  { id: 'ai_research', labelId: 1, title: 'AI & Research', color: 'purple', icon: 'spark' },
+  { id: 'work_comms', labelId: 2, title: 'Mail & Workspace', color: 'cyan', icon: 'mail' },
+  { id: 'shopping', labelId: 3, title: 'Shopping & Deals', color: 'orange', icon: 'shopping' },
+  { id: 'media_social', labelId: 4, title: 'Media & Social', color: 'red', icon: 'play' },
+  { id: 'finance', labelId: 5, title: 'Finance & Banking', color: 'green', icon: 'payments' },
+  { id: 'hardware_3d', labelId: 6, title: '3D & Hardware', color: 'yellow', icon: 'memory' },
+  { id: 'news_reading', labelId: 7, title: 'News & Articles', color: 'grey', icon: 'article' }
 ];
 
 export const SMART_CATEGORY_BY_ID = Object.freeze(

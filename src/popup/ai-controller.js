@@ -3,6 +3,7 @@
  */
 
 import { escapeHtml } from '../utils/date-utils.js';
+import { renderIcon } from './icons.js';
 import {
   saveActiveAiState,
   clearActiveAiState,
@@ -58,9 +59,10 @@ export function startStatusTicker(tickerText, aiLiveMetrics) {
   timerInterval = setInterval(() => {
     const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
     if (aiLiveMetrics) {
-      aiLiveMetrics.textContent = currentTokenCount > 0
-        ? `⏱️ ${elapsedSec}s | ${currentTokenCount} tokens`
-        : `⏱️ ${elapsedSec}s`;
+      const label = currentTokenCount > 0
+        ? `${elapsedSec}s | ${currentTokenCount} tokens`
+        : `${elapsedSec}s`;
+      aiLiveMetrics.innerHTML = `${renderIcon('schedule', 'md-icon--xs')}<span>${label}</span>`;
     }
   }, 100);
 }
@@ -120,7 +122,7 @@ export function processAiCommand(userPrompt, options) {
   if (aiLivePanel) aiLivePanel.classList.remove('hidden');
   if (aiOutputBox) aiOutputBox.classList.remove('hidden');
   if (aiOutputText) {
-    aiOutputText.innerHTML = `<em>✨ Preparing local AI request for: "${escapeHtml(userPrompt)}"...</em>`;
+    aiOutputText.innerHTML = `<em>Preparing local AI request for: "${escapeHtml(userPrompt)}"...</em>`;
   }
 
   setPipelineStep(1, pipelineSteps);
@@ -158,7 +160,7 @@ export function processAiCommand(userPrompt, options) {
       if (aiStatusDot) aiStatusDot.className = 'status-dot active-stream';
       currentTokenCount = Math.max(currentTokenCount + 1, Math.round(msg.rawLength / 4));
       if (aiOutputText) {
-        aiOutputText.innerHTML = `<span class="source-badge nano">🤖 Gemini Nano</span> <strong>Streaming:</strong><br/><code>${escapeHtml(msg.chunkText)}</code>`;
+        aiOutputText.innerHTML = `<span class="source-badge nano">${renderIcon('bot', 'md-icon--xs')}<span>Gemini Nano</span></span> <strong>Streaming:</strong><br/><code>${escapeHtml(msg.chunkText)}</code>`;
         aiOutputBox.scrollTop = aiOutputBox.scrollHeight;
       }
     } else if (msg.type === 'COMPLETE') {
@@ -174,7 +176,7 @@ export function processAiCommand(userPrompt, options) {
 
       if (aiOutputText) {
         const noteHtml = isFallback && msg.fallbackReason
-          ? `<br/><small style="color:var(--text-dim);font-size:10px;">⚠️ ${escapeHtml(msg.fallbackReason)}</small>`
+          ? `<br/><small style="color:var(--text-dim);font-size:10px;">Fallback note: ${escapeHtml(msg.fallbackReason)}</small>`
           : '';
         aiOutputText.innerHTML = `${uiMeta.badgeHtml} <strong>AI Result:</strong> ${escapeHtml(msg.explanation)}${noteHtml}`;
       }
@@ -237,7 +239,7 @@ export function processAiCommand(userPrompt, options) {
       btnAiSend.disabled = false;
       if (aiStatusDot) aiStatusDot.className = 'status-dot error';
       if (aiOutputText) {
-        aiOutputText.textContent = `❌ AI Error: ${msg.error || 'Failed to process command'}`;
+        aiOutputText.textContent = `AI Error: ${msg.error || 'Failed to process command'}`;
       }
       port.disconnect();
     }
