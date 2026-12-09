@@ -36,15 +36,26 @@ A powerful, modern Chrome Extension (Manifest V3) designed to export, manage, an
 
 1. **Clone or Download Repository**:
    ```bash
-   git clone https://github.com/<YOUR_USERNAME>/tabs-to-notion.git
+   git clone https://github.com/igenexxx/tabs-to-notion.git
    cd tabs-to-notion
    ```
 
-2. **Open Chrome Extension Manager**:
+2. **Initialize ML Runtime & Models**:
+   - Using [Task](https://taskfile.dev/) (recommended — installs dependencies, bundles `offscreen/offscreen.bundle.js` + `vendor/ort/`, downloads ONNX models from Hugging Face Hub into `models/`, and runs tests):
+     ```bash
+     task initialize
+     ```
+     *(Optional: run `SKIP_MODELS=1 task initialize` to skip downloading weights locally and fetch them on demand in the popup via **📦 Models**.)*
+   - Without `task`:
+     ```bash
+     npm install && npm run build:ml && npm run download:models
+     ```
+
+3. **Open Chrome Extension Manager**:
    - Open Google Chrome and navigate to `chrome://extensions/`.
    - Enable **Developer mode** using the toggle switch in the top-right corner.
 
-3. **Load Unpacked Extension**:
+4. **Load Unpacked Extension**:
    - Click the **Load unpacked** button in the top-left corner.
    - Select the `tabs-to-notion` project directory.
    - The extension **Tabs & Groups JSON Exporter** is now installed and ready!

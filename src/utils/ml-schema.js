@@ -13,7 +13,13 @@ export const ML_MODEL_CATALOG = Object.freeze({
     localDir: 'models/tab-topic-tiny-onnx',
     hfRepoId: 'igenexxx/tabs-topic-tiny-onnx',
     dtype: 'q8',
-    requiredFile: 'onnx/model_quantized.onnx'
+    requiredFile: 'onnx/model_quantized.onnx',
+    files: Object.freeze([
+      'config.json',
+      'tokenizer.json',
+      'tokenizer_config.json',
+      'onnx/model_quantized.onnx'
+    ])
   },
   functiongemma: {
     key: 'functiongemma',
@@ -22,7 +28,16 @@ export const ML_MODEL_CATALOG = Object.freeze({
     localDir: 'models/functiongemma-270m-tabs',
     hfRepoId: 'igenexxx/tabs-functiongemma-270m-onnx',
     dtype: 'q4f16',
-    requiredFile: 'onnx/model_q4f16.onnx_data'
+    requiredFile: 'onnx/model_q4f16.onnx_data',
+    files: Object.freeze([
+      'config.json',
+      'generation_config.json',
+      'chat_template.jinja',
+      'tokenizer.json',
+      'tokenizer_config.json',
+      'onnx/model_q4f16.onnx',
+      'onnx/model_q4f16.onnx_data'
+    ])
   }
 });
 

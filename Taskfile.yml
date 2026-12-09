@@ -1,0 +1,57 @@
+version: '3'
+
+silent: false
+
+tasks:
+  initialize:
+    aliases:
+      - init
+    desc: Install dependencies, build ML offscreen bundle, download ONNX models from HF Hub, and run tests
+    vars:
+      SKIP_MODELS: '{{.SKIP_MODELS | default "0"}}'
+    cmds:
+      - task: install
+      - task: build:ml
+      - |
+        if [ "{{.SKIP_MODELS}}" = "1" ]; then
+          echo "[initialize] Skipping local model download (SKIP_MODELS=1). Use Models panel in extension UI to download on demand."
+        else
+          node scripts/download-models.mjs {{.CLI_ARGS}}
+        fi
+      - task: test
+      - echo "[initialize] Done! Load or reload this folder in chrome://extensions/ (Developer mode -> Load unpacked)."
+
+  install:
+    desc: Install npm devDependencies
+    cmds:
+      - npm install
+
+  build:ml:
+    desc: Bundle MV3 offscreen ML runtime and copy ONNX Runtime Web WASM assets
+    cmds:
+      - npm run build:ml
+
+  download:models:
+    desc: Download/verify ONNX models from Hugging Face Hub into models/
+    cmds:
+      - node scripts/download-models.mjs {{.CLI_ARGS}}
+
+  test:
+    desc: Run Node.js unit and integration tests
+    cmds:
+      - npm test
+
+  clean:
+    desc: Remove generated ML build artifacts (keeps models/)
+    cmds:
+      - rm -rf offscreen/offscreen.bundle.js vendor/ort ml/work
+
+  clean:models:
+    desc: Remove locally downloaded ONNX model weights in models/
+    cmds:
+      - rm -rf models
+
+  hf:upload:
+    desc: Upload locally trained ONNX models to Hugging Face Hub (requires HF login)
+    cmds:
+      - uv run --with huggingface_hub python3 ml/upload_to_hf.py
