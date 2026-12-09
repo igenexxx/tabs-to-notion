@@ -23,6 +23,40 @@ export async function clearActiveAiState() {
   }
 }
 
+export function resolveEnginePresentation(stateOrMsg) {
+  const isFallback = !!stateOrMsg?.isFallback;
+  const source = stateOrMsg?.engineSource || (isFallback ? 'fallback' : 'gemini-nano');
+  const device = stateOrMsg?.engineDevice ? String(stateOrMsg.engineDevice).toUpperCase() : '';
+
+  if (isFallback || source === 'fallback') {
+    return {
+      statusClass: 'status-dot fallback',
+      statusText: 'Fallback Engine Mode',
+      badgeHtml: '<span class="source-badge fallback">⚡ Fallback Engine</span>'
+    };
+  }
+  if (source === 'functiongemma') {
+    const devLabel = device === 'WEBGPU' ? 'WebGPU' : (device || 'WASM');
+    return {
+      statusClass: 'status-dot green',
+      statusText: `FunctionGemma ${devLabel}`,
+      badgeHtml: `<span class="source-badge functiongemma">🧠 FunctionGemma ${devLabel}</span>`
+    };
+  }
+  if (source === 'onnx-embedder') {
+    return {
+      statusClass: 'status-dot green',
+      statusText: 'ONNX Semantic Active',
+      badgeHtml: '<span class="source-badge functiongemma">🧠 ONNX Semantic</span>'
+    };
+  }
+  return {
+    statusClass: 'status-dot green',
+    statusText: 'Gemini Nano Active',
+    badgeHtml: '<span class="source-badge nano">🤖 Gemini Nano</span>'
+  };
+}
+
 export async function restoreActiveAiState(options) {
   const {
     aiPromptInput,
@@ -34,6 +68,7 @@ export async function restoreActiveAiState(options) {
     setPipelineStep,
     stopStatusTicker,
     showInlineConfirmationCard,
+    showSmartGroupPreviewCard,
     escapeHtml
   } = options;
 
@@ -56,23 +91,23 @@ export async function restoreActiveAiState(options) {
     if (setPipelineStep) setPipelineStep(4);
     if (stopStatusTicker) stopStatusTicker();
 
-    const isFallback = !!state.isFallback;
-    if (aiStatusDot) {
-      aiStatusDot.className = isFallback ? 'status-dot fallback' : 'status-dot green';
-    }
-    if (aiStatusBadge) {
-      aiStatusBadge.textContent = isFallback ? 'Fallback Engine Mode' : 'Gemini Nano Active';
-    }
+    const uiMeta = resolveEnginePresentation(state);
+    if (aiStatusDot) aiStatusDot.className = uiMeta.statusClass;
+    if (aiStatusBadge) aiStatusBadge.textContent = uiMeta.statusText;
 
     if (aiOutputText && state.explanation) {
-      const badgeHtml = isFallback
-        ? `<span class="source-badge fallback">⚡ Fallback Engine</span>`
-        : `<span class="source-badge nano">🤖 Gemini Nano</span>`;
-      aiOutputText.innerHTML = `${badgeHtml} <strong>AI Result:</strong> ${escapeHtml(state.explanation)}`;
+      aiOutputText.innerHTML = `${uiMeta.badgeHtml} <strong>AI Result:</strong> ${escapeHtml(state.explanation)}`;
     }
 
-    if (state.requiresConfirmation && state.targetTabs && state.targetTabs.length > 0 && showInlineConfirmationCard) {
+    if (state.requiresConfirmation && state.targetTabs?.length > 0 && showInlineConfirmationCard) {
       showInlineConfirmationCard(state);
+    }
+
+    if (state.requiresSmartGroupConfirmation && state.proposedGroups?.length > 0 && showSmartGroupPreviewCard) {
+      showSmartGroupPreviewCard({
+        proposedGroups: state.proposedGroups,
+        engine: state.smartGroupEngine || 'onnx-wasm'
+      });
     }
   } catch (err) {
     console.warn('Failed to restore active AI state:', err);

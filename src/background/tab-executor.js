@@ -52,20 +52,32 @@ export async function executeAiActionInBackground(aiResult, tabs) {
 
   switch (aiResult.action) {
     case 'group_by_domain': {
-      const domainMap = new Map();
+      // Partition by (domain, windowId) because chrome.tabs.group fails across different windows
+      const domainWindowMap = new Map();
       for (const t of tabs) {
         const d = extractDomain(t.url);
         if (d === 'System & Extensions' || d === 'Local Files') continue;
         if (t.pinned) continue;
-        if (!domainMap.has(d)) domainMap.set(d, []);
-        domainMap.get(d).push(t.id);
+        const winKey = `${t.windowId ?? 0}::${d}`;
+        if (!domainWindowMap.has(winKey)) {
+          domainWindowMap.set(winKey, { domain: d, windowId: t.windowId, tabIds: [] });
+        }
+        domainWindowMap.get(winKey).tabIds.push(t.id);
       }
 
       let createdGroupsCount = 0;
-      for (const [domain, tabIds] of domainMap.entries()) {
+      for (const { domain, windowId, tabIds } of domainWindowMap.values()) {
         if (tabIds.length >= 2 && chrome.tabs.group) {
           try {
-            const groupId = await chrome.tabs.group({ tabIds });
+            let groupId;
+            try {
+              groupId = await chrome.tabs.group({
+                tabIds,
+                createProperties: windowId != null ? { windowId } : undefined
+              });
+            } catch {
+              groupId = await chrome.tabs.group({ tabIds });
+            }
             if (chrome.tabGroups && chrome.tabGroups.update) {
               await chrome.tabGroups.update(groupId, {
                 title: domain,

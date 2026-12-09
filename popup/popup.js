@@ -20,6 +20,12 @@ import {
 } from '../src/popup/confirm-card.js';
 import { initWindowPopoutHandler } from '../src/popup/window-popout.js';
 import { setPipelineStep, stopStatusTicker, processAiCommand } from '../src/popup/ai-controller.js';
+import {
+  showSmartGroupPreviewCard,
+  hideSmartGroupPreviewCard,
+  initSmartGroupHandlers
+} from '../src/popup/smart-group-card.js';
+import { initModelManagerPanel } from '../src/popup/model-manager-panel.js';
 import { createVaultController } from '../src/popup/vault-controller.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -96,6 +102,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const inlineTabsList = document.getElementById('inline-tabs-list');
   const btnInlineConfirm = document.getElementById('btn-inline-confirm');
   const btnInlineCancel = document.getElementById('btn-inline-cancel');
+  const smartGroupCard = document.getElementById('smart-group-card');
+  const smartGroupBadge = document.getElementById('smart-group-badge');
+  const smartGroupSummary = document.getElementById('smart-group-summary');
+  const smartGroupsPreviewList = document.getElementById('smart-groups-preview-list');
+  const btnApplySmartGroups = document.getElementById('btn-apply-smart-groups');
+  const btnCancelSmartGroups = document.getElementById('btn-cancel-smart-groups');
+  const btnSmartGroupQuick = document.getElementById('btn-smart-group-quick');
 
   // Import JSON Modal elements
   const restoreModal = document.getElementById('restore-modal');
@@ -319,8 +332,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (aiPromptInput) {
       aiPromptInput.placeholder = isVault
-        ? "Search Vault with AI: 'вкладки про код за вчера', 'pinned'..."
-        : "Ask AI: 'Close duplicates', 'Show heavy tabs', 'Group by domain'...";
+        ? "Search Vault with AI: 'code tabs from yesterday', 'pinned'..."
+        : "Ask AI: 'Close duplicates', 'Show heavy tabs', 'Smart group tabs'...";
     }
     if (previewTitleText) {
       previewTitleText.textContent = isVault ? 'Saved Storage Vault' : 'Open Tabs Preview';
@@ -362,6 +375,13 @@ document.addEventListener('DOMContentLoaded', () => {
         inlineDomainBreakdown,
         inlineTabsList,
         btnInlineConfirm
+      }),
+      showSmartGroupPreviewCard: (proposal) => showSmartGroupPreviewCard(proposal, {
+        smartGroupCard,
+        smartGroupBadge,
+        smartGroupSummary,
+        smartGroupsPreviewList,
+        btnApplySmartGroups
       }),
       escapeHtml
     });
@@ -478,9 +498,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (aiOutputBox) aiOutputBox.classList.add('hidden');
       if (aiLivePanel) aiLivePanel.classList.add('hidden');
       if (aiStatusDot) aiStatusDot.className = 'status-dot green';
-      if (aiStatusBadge) aiStatusBadge.textContent = 'Gemini Nano';
+      if (aiStatusBadge) aiStatusBadge.textContent = 'FunctionGemma';
       stopStatusTicker();
       hideInlineConfirmationCard(aiConfirmCard);
+      hideSmartGroupPreviewCard(smartGroupCard);
       await clearActiveAiState();
       if (activeMode === 'vault') {
         vaultController.clearAiFilter();
@@ -496,6 +517,23 @@ document.addEventListener('DOMContentLoaded', () => {
     { btnInlineCancel, btnInlineConfirm, aiConfirmCard },
     { showToast, refreshUI: refresh }
   );
+
+  initSmartGroupHandlers(
+    { btnCancelSmartGroups, btnApplySmartGroups, smartGroupCard, smartGroupsPreviewList },
+    { showToast, refreshUI: refresh }
+  );
+
+  initModelManagerPanel({
+    btnToggleModels: document.getElementById('btn-toggle-models'),
+    modelsManagerPanel: document.getElementById('models-manager-panel'),
+    modelsDeviceBadge: document.getElementById('models-device-badge'),
+    modelsListEl: document.getElementById('models-list'),
+    modelsProgressWrap: document.getElementById('models-progress-wrap'),
+    modelsProgressFill: document.getElementById('models-progress-fill'),
+    modelsProgressText: document.getElementById('models-progress-text'),
+    btnDownloadAllModels: document.getElementById('btn-download-all-models'),
+    btnClearModelsCache: document.getElementById('btn-clear-models-cache')
+  }, { showToast });
 
   function buildAiOptions() {
     return {
@@ -519,7 +557,12 @@ document.addEventListener('DOMContentLoaded', () => {
         confirmCardSummary,
         inlineDomainBreakdown,
         inlineTabsList,
-        btnInlineConfirm
+        btnInlineConfirm,
+        smartGroupCard,
+        smartGroupBadge,
+        smartGroupSummary,
+        smartGroupsPreviewList,
+        btnApplySmartGroups
       },
       callbacks: {
         showToast,
@@ -547,7 +590,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  btnSmartGroupQuick?.addEventListener('click', async () => {
+    hideInlineConfirmationCard(aiConfirmCard);
+    showToast('Classifying open tabs with ONNX...');
+    const res = await chrome.runtime.sendMessage({
+      action: 'PREVIEW_SMART_GROUPS',
+      scope: scopeSelect.value
+    });
+    if (res && res.ok && res.proposedGroups?.length > 0) {
+      showSmartGroupPreviewCard(res, {
+        smartGroupCard,
+        smartGroupBadge,
+        smartGroupSummary,
+        smartGroupsPreviewList,
+        btnApplySmartGroups
+      });
+    } else {
+      showToast(res?.error || 'No groupable tabs found.');
+    }
+  });
+
   document.querySelectorAll('.ai-chip').forEach(chip => {
+    if (chip.getAttribute('data-smart-group') === 'true') return;
     chip.addEventListener('click', () => {
       const cmd = chip.getAttribute('data-cmd');
       aiPromptInput.value = cmd;

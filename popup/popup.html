@@ -75,13 +75,35 @@
           <span id="ai-section-title" class="ai-title">AI Tab Manager</span>
         </div>
         <div style="display: flex; align-items: center; gap: 6px;">
+          <button id="btn-toggle-models" class="btn-icon" style="padding: 2px 6px; font-size: 10px;" title="Download &amp; manage local AI models from Hugging Face Hub">
+            📦 Models
+          </button>
           <button id="btn-reset-ai" class="btn-icon" style="padding: 2px 6px; font-size: 10px;" title="Reset widget state &amp; clear AI results">
             🔄 Reset
           </button>
           <div class="ai-status-badge-container">
             <span id="ai-status-dot" class="status-dot green"></span>
-            <span id="ai-status-badge" class="ai-status-badge">Gemini Nano</span>
+            <span id="ai-status-badge" class="ai-status-badge">FunctionGemma</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Hugging Face Model Download & Cache Manager -->
+      <div id="models-manager-panel" class="models-manager-panel hidden">
+        <div class="models-panel-header">
+          <span class="models-panel-title">🤗 Local AI Models (Hugging Face Hub)</span>
+          <span id="models-device-badge" class="model-device-badge">Probing...</span>
+        </div>
+        <div id="models-list" class="models-list"></div>
+        <div id="models-progress-wrap" class="models-progress-wrap hidden">
+          <div class="models-progress-bar">
+            <div id="models-progress-fill" class="models-progress-fill"></div>
+          </div>
+          <div id="models-progress-text" class="models-progress-text">Preparing download...</div>
+        </div>
+        <div class="inline-confirm-actions">
+          <button id="btn-clear-models-cache" class="btn btn-secondary">🗑️ Clear Cache</button>
+          <button id="btn-download-all-models" class="btn btn-primary">⬇️ Download Models</button>
         </div>
       </div>
 
@@ -97,6 +119,7 @@
 
       <!-- Quick Chips for Open Tabs -->
       <div id="ai-chips-open" class="ai-chips">
+        <button id="btn-smart-group-quick" class="ai-chip" data-smart-group="true" title="Preview semantic Smart Tab Groups via local ONNX classifier">🧠 Smart Group</button>
         <button class="ai-chip" data-cmd="Close duplicate tabs">🧹 Close duplicates</button>
         <button class="ai-chip" data-cmd="Group tabs by domain">🪄 Group by domain</button>
         <button class="ai-chip" data-cmd="Show stale inactive tabs">🕸️ Stale tabs</button>
@@ -105,10 +128,10 @@
 
       <!-- Quick Chips for Saved Storage Vault -->
       <div id="ai-chips-vault" class="ai-chips hidden">
-        <button class="ai-chip" data-cmd="Найди вкладки за сегодня">🔎 За сегодня</button>
-        <button class="ai-chip" data-cmd="Найди вкладки про код и разработку">💻 Код и GitHub</button>
-        <button class="ai-chip" data-cmd="Найди статьи и документацию">📄 Доки и статьи</button>
-        <button class="ai-chip" data-cmd="Покажи закреплённые вкладки">📌 Pinned</button>
+        <button class="ai-chip" data-cmd="Find tabs saved today">🔎 Saved today</button>
+        <button class="ai-chip" data-cmd="Find tabs about code and programming">💻 Code &amp; GitHub</button>
+        <button class="ai-chip" data-cmd="Find articles and documentation">📄 Docs &amp; Articles</button>
+        <button class="ai-chip" data-cmd="Show saved pinned tabs">📌 Pinned</button>
       </div>
 
       <!-- Real-Time Nano Live Status & Ticker Panel -->
@@ -126,7 +149,7 @@
         <div class="ai-ticker-row">
           <div id="ai-status-ticker" class="ai-status-ticker">
             <span class="ticker-icon">⚡</span>
-            <span id="ticker-text" class="ticker-text">Initializing Gemini Nano engine...</span>
+            <span id="ticker-text" class="ticker-text">Initializing local AI engine...</span>
           </div>
           <span id="ai-live-metrics" class="ai-live-metrics">⏱️ 0.0s</span>
         </div>
@@ -158,6 +181,23 @@
         <div class="inline-confirm-actions">
           <button id="btn-inline-cancel" class="btn btn-secondary">Cancel</button>
           <button id="btn-inline-confirm" class="btn btn-danger">Confirm &amp; Close Tabs</button>
+        </div>
+      </div>
+
+      <!-- Inline Smart Tab Groups Preview Card -->
+      <div id="smart-group-card" class="smart-group-card hidden">
+        <div class="confirm-card-header">
+          <span class="smart-group-card-title">🧠 Smart Tab Groups Preview</span>
+          <span id="smart-group-badge" class="smart-group-badge">0 groups</span>
+        </div>
+
+        <p id="smart-group-summary" class="confirm-summary-text">Review proposed semantic groups before applying.</p>
+
+        <div id="smart-groups-preview-list" class="smart-groups-preview-list"></div>
+
+        <div class="inline-confirm-actions">
+          <button id="btn-cancel-smart-groups" class="btn btn-secondary">Cancel</button>
+          <button id="btn-apply-smart-groups" class="btn btn-primary">Apply Smart Groups</button>
         </div>
       </div>
     </div>

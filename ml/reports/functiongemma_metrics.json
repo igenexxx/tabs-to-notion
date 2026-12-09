@@ -1,0 +1,149 @@
+{
+  "base_model": "unsloth/functiongemma-270m-it",
+  "train_samples": 1091,
+  "val_evaluated": 60,
+  "tool_name_accuracy": 1.0,
+  "full_tool_and_args_accuracy": 1.0,
+  "samples": [
+    {
+      "user": "how many tabs with википедия",
+      "expected": [
+        "analyze_tabs",
+        {
+          "metric": "count",
+          "query": "wikipedia"
+        }
+      ],
+      "pred": [
+        "analyze_tabs",
+        {
+          "metric": "count",
+          "query": "wikipedia"
+        }
+      ],
+      "raw": "<start_function_call>call:analyze_tabs{metric:<escape>count<escape>,query:<escape>wikipedia<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "покажи вкладки слэк",
+      "expected": [
+        "filter_tabs",
+        {
+          "category": "all",
+          "query": "slack"
+        }
+      ],
+      "pred": [
+        "filter_tabs",
+        {
+          "category": "all",
+          "query": "slack"
+        }
+      ],
+      "raw": "<start_function_call>call:filter_tabs{category:<escape>all<escape>,query:<escape>slack<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "пожалуйста, top domains open",
+      "expected": [
+        "analyze_tabs",
+        {
+          "metric": "top_domains"
+        }
+      ],
+      "pred": [
+        "analyze_tabs",
+        {
+          "metric": "top_domains"
+        }
+      ],
+      "raw": "<start_function_call>call:analyze_tabs{metric:<escape>top_domains<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "покажи вкладки notion",
+      "expected": [
+        "filter_tabs",
+        {
+          "category": "all",
+          "query": "notion"
+        }
+      ],
+      "pred": [
+        "filter_tabs",
+        {
+          "category": "all",
+          "query": "notion"
+        }
+      ],
+      "raw": "<start_function_call>call:filter_tabs{category:<escape>all<escape>,query:<escape>notion<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "find saved tabs notes and wiki",
+      "expected": [
+        "search_vault",
+        {
+          "action": "filter",
+          "query": "docs"
+        }
+      ],
+      "pred": [
+        "search_vault",
+        {
+          "action": "filter",
+          "query": "docs"
+        }
+      ],
+      "raw": "<start_function_call>call:search_vault{action:<escape>filter<escape>,query:<escape>docs<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "пожалуйста, remove duplicates",
+      "expected": [
+        "close_tabs",
+        {
+          "mode": "duplicates"
+        }
+      ],
+      "pred": [
+        "close_tabs",
+        {
+          "mode": "duplicates"
+        }
+      ],
+      "raw": "<start_function_call>call:close_tabs{mode:<escape>duplicates<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "закрой все вкладки с ютубом",
+      "expected": [
+        "close_tabs",
+        {
+          "mode": "keyword",
+          "query": "youtube"
+        }
+      ],
+      "pred": [
+        "close_tabs",
+        {
+          "mode": "keyword",
+          "query": "youtube"
+        }
+      ],
+      "raw": "<start_function_call>call:close_tabs{mode:<escape>keyword<escape>,query:<escape>youtube<escape>}<end_function_call><end_of_turn>"
+    },
+    {
+      "user": "усыпи вкладки гитхаб",
+      "expected": [
+        "discard_tabs",
+        {
+          "heavy_only": false,
+          "query": "github"
+        }
+      ],
+      "pred": [
+        "discard_tabs",
+        {
+          "heavy_only": false,
+          "query": "github"
+        }
+      ],
+      "raw": "<start_function_call>call:discard_tabs{heavy_only:false,query:<escape>github<escape>}<end_function_call><end_of_turn>"
+    }
+  ]
+}

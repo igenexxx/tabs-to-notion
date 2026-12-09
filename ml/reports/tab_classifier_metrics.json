@@ -1,0 +1,12 @@
+{
+  "base_model": "cointegrated/rubert-tiny2",
+  "num_categories": 8,
+  "val_samples": 589,
+  "fp32_val_accuracy": 1.0,
+  "fp32_val_macro_f1": 1.0,
+  "onnx_quantized_val_accuracy": 1.0,
+  "onnx_quantized_val_macro_f1": 1.0,
+  "onnx_size_mb": 28.03,
+  "embedding_dim": 312,
+  "embedding_l2_normalized": true
+}

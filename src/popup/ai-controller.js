@@ -3,17 +3,22 @@
  */
 
 import { escapeHtml } from '../utils/date-utils.js';
-import { saveActiveAiState, clearActiveAiState } from './state-manager.js';
+import {
+  saveActiveAiState,
+  clearActiveAiState,
+  resolveEnginePresentation
+} from './state-manager.js';
 import { showInlineConfirmationCard, hideInlineConfirmationCard } from './confirm-card.js';
+import { showSmartGroupPreviewCard, hideSmartGroupPreviewCard } from './smart-group-card.js';
 
 const tickerMessages = [
-  'Checking AI status & scanning tab context...',
+  'Checking local ML runtime & scanning tab context...',
   'Counting domains, groups & idle durations...',
-  'Asking local Gemini Nano model to analyze intent...',
-  'Searching for duplicate & resource-heavy tabs...',
+  'Routing intent with local FunctionGemma 270M...',
+  'Classifying tab topics with ONNX transformer...',
   'Matching semantic topics & timestamps in Vault...',
-  'Tokens streaming in real-time from Gemini Nano...',
-  'Formatting analytical response & preparing action...'
+  'Resolving exact tab IDs deterministically...',
+  'Formatting analytical response & preparing preview...'
 ];
 
 let tickerInterval = null;
@@ -25,13 +30,9 @@ export function setPipelineStep(stepNum, pipelineSteps) {
   pipelineSteps.forEach((stepEl, idx) => {
     if (!stepEl) return;
     const currentStep = idx + 1;
-    if (currentStep < stepNum) {
-      stepEl.className = 'pipeline-step completed';
-    } else if (currentStep === stepNum) {
-      stepEl.className = 'pipeline-step active';
-    } else {
-      stepEl.className = 'pipeline-step';
-    }
+    if (currentStep < stepNum) stepEl.className = 'pipeline-step completed';
+    else if (currentStep === stepNum) stepEl.className = 'pipeline-step active';
+    else stepEl.className = 'pipeline-step';
   });
 }
 
@@ -93,7 +94,12 @@ export function processAiCommand(userPrompt, options) {
       confirmCardSummary,
       inlineDomainBreakdown,
       inlineTabsList,
-      btnInlineConfirm
+      btnInlineConfirm,
+      smartGroupCard,
+      smartGroupBadge,
+      smartGroupSummary,
+      smartGroupsPreviewList,
+      btnApplySmartGroups
     },
     callbacks: {
       showToast,
@@ -107,13 +113,14 @@ export function processAiCommand(userPrompt, options) {
 
   btnAiSend.disabled = true;
   hideInlineConfirmationCard(aiConfirmCard);
+  hideSmartGroupPreviewCard(smartGroupCard);
   clearActiveAiState();
 
   if (aiStatusDot) aiStatusDot.className = 'status-dot pulse';
   if (aiLivePanel) aiLivePanel.classList.remove('hidden');
   if (aiOutputBox) aiOutputBox.classList.remove('hidden');
   if (aiOutputText) {
-    aiOutputText.innerHTML = `<em>✨ Preparing AI request for: "${escapeHtml(userPrompt)}"...</em>`;
+    aiOutputText.innerHTML = `<em>✨ Preparing local AI request for: "${escapeHtml(userPrompt)}"...</em>`;
   }
 
   setPipelineStep(1, pipelineSteps);
@@ -160,51 +167,40 @@ export function processAiCommand(userPrompt, options) {
       btnAiSend.disabled = false;
 
       const isFallback = !!msg.isFallback;
+      const uiMeta = resolveEnginePresentation(msg);
 
-      if (aiStatusDot) {
-        aiStatusDot.className = isFallback ? 'status-dot fallback' : 'status-dot green';
-      }
-      if (aiStatusBadge) {
-        aiStatusBadge.textContent = isFallback ? 'Fallback Engine Mode' : 'Gemini Nano Active';
-      }
+      if (aiStatusDot) aiStatusDot.className = uiMeta.statusClass;
+      if (aiStatusBadge) aiStatusBadge.textContent = uiMeta.statusText;
 
       if (aiOutputText) {
-        const reasonTitle = msg.fallbackReason ? `Reason: ${escapeHtml(msg.fallbackReason)}` : 'Fallback Mode';
-        const badgeHtml = isFallback
-          ? `<span class="source-badge fallback" title="${reasonTitle}">⚡ Fallback Engine</span>`
-          : `<span class="source-badge nano">🤖 Gemini Nano</span>`;
-        aiOutputText.innerHTML = `${badgeHtml} <strong>AI Result:</strong> ${escapeHtml(msg.explanation)}${isFallback && msg.fallbackReason ? `<br/><small style="color:var(--text-dim);font-size:10px;">⚠️ ${escapeHtml(msg.fallbackReason)}</small>` : ''}`;
+        const noteHtml = isFallback && msg.fallbackReason
+          ? `<br/><small style="color:var(--text-dim);font-size:10px;">⚠️ ${escapeHtml(msg.fallbackReason)}</small>`
+          : '';
+        aiOutputText.innerHTML = `${uiMeta.badgeHtml} <strong>AI Result:</strong> ${escapeHtml(msg.explanation)}${noteHtml}`;
       }
 
       if (msg.isVaultResult) {
-        if (onVaultAiResult) {
-          onVaultAiResult(msg);
-        }
-        if (msg.actionSummary) {
-          showToast(msg.actionSummary);
-        } else {
-          showToast(`Matched ${(msg.matchedItemIds || []).length} saved tab(s)`);
-        }
-        setTimeout(() => {
-          pipelineSteps.forEach(el => el && el.classList.add('completed'));
-        }, 300);
+        if (onVaultAiResult) onVaultAiResult(msg);
+        showToast(msg.actionSummary || `Matched ${(msg.matchedItemIds || []).length} saved tab(s)`);
+        setTimeout(() => pipelineSteps.forEach((el) => el && el.classList.add('completed')), 300);
         port.disconnect();
         return;
       }
 
-      if (msg.action === 'filter_stale' && onDiagnosticAction) {
-        onDiagnosticAction('stale');
-      } else if (msg.action === 'filter_heavy' && onDiagnosticAction) {
-        onDiagnosticAction('heavy');
+      if (msg.action === 'filter_stale' && onDiagnosticAction) onDiagnosticAction('stale');
+      else if (msg.action === 'filter_heavy' && onDiagnosticAction) onDiagnosticAction('heavy');
+
+      if (searchInput) {
+        searchInput.value = msg.filterTerm || '';
       }
 
-      if (msg.filterTerm && searchInput) {
-        searchInput.value = msg.filterTerm;
-      } else if (!msg.filterTerm && searchInput) {
-        searchInput.value = '';
-      }
-
-      if (msg.requiresConfirmation && msg.targetTabs && msg.targetTabs.length > 0) {
+      if (msg.requiresSmartGroupConfirmation && msg.proposedGroups?.length > 0) {
+        showSmartGroupPreviewCard(
+          { proposedGroups: msg.proposedGroups, engine: msg.smartGroupEngine || 'onnx-wasm' },
+          { smartGroupCard, smartGroupBadge, smartGroupSummary, smartGroupsPreviewList, btnApplySmartGroups }
+        );
+        showToast(`Previewing ${msg.proposedGroups.length} Smart Group(s)`);
+      } else if (msg.requiresConfirmation && msg.targetTabs?.length > 0) {
         showInlineConfirmationCard(msg, {
           aiConfirmCard,
           confirmBadgeCount,
@@ -214,26 +210,26 @@ export function processAiCommand(userPrompt, options) {
           btnInlineConfirm
         });
         showToast(`Confirmation required for ${msg.targetTabs.length} tab(s)`);
-      } else if (msg.actionSummary) {
-        showToast(msg.actionSummary);
       } else {
-        showToast('AI Action completed!');
+        showToast(msg.actionSummary || 'AI Action completed!');
       }
 
       saveActiveAiState({
-        userPrompt: userPrompt,
+        userPrompt,
         explanation: msg.explanation,
-        isFallback: isFallback,
+        isFallback,
         fallbackReason: msg.fallbackReason,
+        engineSource: msg.engineSource,
+        engineDevice: msg.engineDevice,
         requiresConfirmation: msg.requiresConfirmation,
+        requiresSmartGroupConfirmation: msg.requiresSmartGroupConfirmation,
+        proposedGroups: msg.proposedGroups,
+        smartGroupEngine: msg.smartGroupEngine,
         targetTabs: msg.targetTabs,
         domainBreakdown: msg.domainBreakdown
       });
 
-      setTimeout(() => {
-        pipelineSteps.forEach(el => el && el.classList.add('completed'));
-      }, 300);
-
+      setTimeout(() => pipelineSteps.forEach((el) => el && el.classList.add('completed')), 300);
       if (refreshUI) await refreshUI();
       port.disconnect();
     } else if (msg.type === 'ERROR') {

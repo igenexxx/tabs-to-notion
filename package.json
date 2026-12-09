@@ -1,0 +1,15 @@
+{
+  "name": "tabs-to-notion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tabs & Vault Manager Chrome Extension with local ONNX Smart Tab Groups and FunctionGemma 270M",
+  "scripts": {
+    "build:ml": "node scripts/bundle-ml.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "esbuild": "^0.28.2"
+  }
+}

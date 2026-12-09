@@ -9,6 +9,13 @@ dist/
 build/
 *.zip
 *.crx
+*.tar.gz
+
+# ML Workspaces, Build Outputs & Binary Model Weights (hosted on Hugging Face Hub)
+ml/work/
+models/
+vendor/ort/
+offscreen/offscreen.bundle.js
 
 # Environment & Secrets
 .env
